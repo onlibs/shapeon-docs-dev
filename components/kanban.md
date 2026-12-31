@@ -355,11 +355,85 @@ A drag that starts on a picked card moves all the picked cards that may move: th
 onMove: (move) => (move.type === 'cards' ? api.saveMany(move) : api.saveMove(move))
 ```
 
+### Adding a card
+
+With `onAdd`, each column has a button under its cards, and with lanes each lane's part of a column has one. It opens a field for the new card's name: Enter adds the card and leaves the field open for the next one; Escape or Cancel closes it. One form is open at a time. The board does not make the card: `onAdd` gets `{ text, column, lane }`, the name without the spaces around it and never empty, and the app adds a card to `cards` with a value of its own. A card that `value` does not place comes last in its column, so nothing else is needed.
+
+React:
+
+```tsx
+import { Kanban, type KanbanNewCard } from '@shapeon/react/kanban'
+import { useRef, useState } from 'react'
+
+const stages = [
+  { value: 'ideas', label: 'Ideas' },
+  { value: 'doing', label: 'Doing', limit: 2 },
+  { value: 'done', label: 'Done' },
+]
+
+export function Ideas() {
+  const [cards, setCards] = useState([
+    { value: 'c1', label: 'Write the intro', column: 'ideas' },
+    { value: 'c2', label: 'Pick the photos', column: 'doing' },
+  ])
+  // The app makes the card, with a value of its own: here the next number, never used before.
+  const last = useRef(2)
+  const add = ({ text, column }: KanbanNewCard) => {
+    last.current += 1
+    const value = `c${last.current}`
+    setCards((all) => [...all, { value, label: text, column: String(column) }])
+  }
+  return <Kanban label="Ideas" columns={stages} cards={cards} onAdd={add} />
+}
+```
+
+Vue:
+
+```vue
+<script setup lang="ts">
+import { Kanban, type KanbanNewCard } from '@shapeon/vue/kanban'
+import { ref } from 'vue'
+
+const stages = [
+  { value: 'ideas', label: 'Ideas' },
+  { value: 'doing', label: 'Doing', limit: 2 },
+  { value: 'done', label: 'Done' },
+]
+const cards = ref([
+  { value: 'c1', label: 'Write the intro', column: 'ideas' },
+  { value: 'c2', label: 'Pick the photos', column: 'doing' },
+])
+// The app makes the card, with a value of its own: here the next number, never used before.
+let last = 2
+const add = ({ text, column }: KanbanNewCard) => {
+  last += 1
+  cards.value = [...cards.value, { value: `c${last}`, label: text, column: String(column) }]
+}
+</script>
+
+<template>
+  <Kanban label="Ideas" :columns="stages" :cards="cards" @add="add" />
+</template>
+```
+
+When `onAdd` gives back a promise, the form waits: the field keeps the name and is read-only, the form has `data-pending`, and another press adds nothing. If the promise fails, the name stays in the field and the board says the card was not added; if the form was closed meanwhile, it says only that. A column at its `limit` takes no new card: its button stays, with `aria-disabled` and a name that says the column is full, and a press says so too. A collapsed column or lane has no form, and collapsing it closes its form; the button is off on a disabled board, column or lane.
+
+```ts
+onAdd: async ({ text, column, lane }) => {
+  const card = await api.createCard({ text, column, lane })
+  setCards((all) => [...all, card])
+}
+```
+
+The field is an `<input>` that keeps its own text: give it no `value` (React) or `v-model` (Vue). In your own markup it may be a `<textarea>`: Enter then adds the card too, and Shift Enter starts a new line.
+
 ### Your own markup
 
 The parts are `KanbanRoot`, `KanbanLabel`, `KanbanContent`, `KanbanColumn`, `KanbanColumnHeader`, `KanbanColumnHandle`, `KanbanColumnTitle`, `KanbanColumnCount`, `KanbanColumnToggle`, `KanbanColumnContent`, `KanbanCard` and `KanbanCardHandle`. A column takes its `column` and a card its `card`; the other parts go inside them. `useKanban` gives their attributes for your own elements; then also render the root's parts for screen readers and the copy: `getInstructionsProps`, `getStatusProps` and `getOverlayProps`.
 
 With lanes, the content holds a `KanbanColumnRow` with each `KanbanColumn` and its header only, then each `KanbanLane` with its `lane`. A lane has a `KanbanLaneHeader` (`KanbanLaneToggle`, `KanbanLaneTitle`, `KanbanLaneCount`) and a `KanbanLaneContent` with a `KanbanCell` for each column, given its `column`, each with a `KanbanCellContent` of cards.
+
+With `onAdd`, a `KanbanAdd` goes after the cards of a column, or with lanes of a cell. It holds the `KanbanAddTrigger` button, or once it is open the `KanbanAddForm` with `KanbanAddInput`, `KanbanAddSubmit` and `KanbanAddCancel`; without children it draws them. `canAdd` and `isAdding` tell your own markup which to draw.
 
 ## Accessibility
 
@@ -369,11 +443,12 @@ With lanes, the content holds a `KanbanColumnRow` with each `KanbanColumn` and i
 | ↓, ↑ | Moves the card held one place on or back in its column; with lanes, past the end, on to the lane below or above. |
 | →, ← | Moves the card held to the next column, or the column held one place along; right to left with `dir="rtl"`. |
 | Home, End | Moves it to the first or the last place. |
-| Escape | Puts it back where it was; with nothing held, lets the picked cards go. |
+| Escape | Puts it back where it was; with nothing held, lets the picked cards go. In the form for a new card, closes it. |
+| Enter | In the field of a new card: adds it. |
 | Shift Space | With `multiple`, on a card's handle: picks the card or lets it go. |
 | Tab | Puts it back, and moves the focus on. |
 
-Each column is a group named by its title, its cards a list. A handle is a button named after its card or column ("Move card Write the report", "Move column Done") that points at hidden instructions with `aria-describedby`. While something is held, a live region says where it is: picked up, each place it moves to, put down, put back, or sent back by the app, as "Doing, position 2 of 3". What is held by the keys moves itself and keeps the focus on its handle; the copy that follows a pointer is hidden from screen readers. The toggle of a column tells with `aria-expanded` whether its cards show. With lanes, each lane is a group named by its title, the list of each of its parts is named by its column and its lane ("To do Design"), and what is said names the lane too: "Doing, lane Build, position 1 of 2". With `virtual`, each card has `aria-posinset` and `aria-setsize`, so a screen reader says where it is in the whole column. With `multiple`, the instructions also tell how to pick cards; picking one says how many are picked, and a group is said by its count: "2 cards: Doing, positions 2 to 3 of 3". The words are in the texts of the provider, in English, Uzbek and Russian.
+Each column is a group named by its title, its cards a list. A handle is a button named after its card or column ("Move card Write the report", "Move column Done") that points at hidden instructions with `aria-describedby`. While something is held, a live region says where it is: picked up, each place it moves to, put down, put back, or sent back by the app, as "Doing, position 2 of 3". What is held by the keys moves itself and keeps the focus on its handle; the copy that follows a pointer is hidden from screen readers. The toggle of a column tells with `aria-expanded` whether its cards show. The button for a new card is named after its column, "Add a card to To do", and says when the column is full; its field is "New card in To do". Opening the form puts the focus in the field, and closing it gives the focus back to the button; the live region says when a card was added or turned down. With lanes, each lane is a group named by its title, the list of each of its parts is named by its column and its lane ("To do Design"), and what is said names the lane too: "Doing, lane Build, position 1 of 2". With `virtual`, each card has `aria-posinset` and `aria-setsize`, so a screen reader says where it is in the whole column. With `multiple`, the instructions also tell how to pick cards; picking one says how many are picked, and a group is said by its count: "2 cards: Doing, positions 2 to 3 of 3". The words are in the texts of the provider, in English, Uzbek and Russian.
 
 ## Styling
 
@@ -401,6 +476,12 @@ Each column is a group named by its title, its cards a list. A handle is a butto
 | `kanban-card` | `<li>` | `data-value`, `data-dragging`, `data-pending`, `data-disabled`; with `multiple`, `data-selected`; with `virtual`, `aria-posinset` and `aria-setsize` |
 | `kanban-space` | `<li>` | with `virtual`: the empty space of the cards not drawn, `aria-hidden` |
 | `kanban-card-handle` | `<button>` | `data-disabled` |
+| `kanban-add` | `<div>` | `data-open`; `hidden` while it has no form |
+| `kanban-add-trigger` | `<button>` | `aria-expanded`, `data-disabled`; `aria-disabled` while the column is full |
+| `kanban-add-form` | `<form>` | `data-pending` while the app has not answered |
+| `kanban-add-input` | `<input>` | `readonly` while the app has not answered |
+| `kanban-add-submit` | `<button>` | `aria-disabled` while the app has not answered |
+| `kanban-add-cancel` | `<button>` | |
 | `kanban-overlay` | `<div>` | the copy that follows the pointer, with `data-drag-copy`; for picked cards moved together, `data-count` |
 
 The kit sets the width of a column with `--shapeon-kanban-column` (18rem) and the most a column's cards take before they scroll with `--shapeon-kanban-height` (32rem). With lanes, a lane grows with its cards and the page scrolls, unless the board is `virtual`: then each lane's part of a column scrolls at the same height. The name of a lane stays in view while the board scrolls along. With `virtual`, a card's text stays on one line. With `multiple`, a picked card has the accent border and background, and the copy of a group shows how many cards it holds. Cards and columns slide to their new places in 150 ms, and not at all for users who ask for less motion.
@@ -427,6 +508,7 @@ React:
 | `disabled` | `boolean` | No card and no column can be moved. |
 | `canMove` | `(move: KanbanCardMove<Card> \| KanbanColumnMove<Column>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. Picked cards moved together go only where each of them may go: it is asked for each card. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
+| `onAdd` | `(card: KanbanNewCard<Column, Lane>) => unknown` | Gives each column, or each lane's part of it, a form for a new card under its cards, and is called with the name typed there and the place. The app adds the card to `cards`, with that `column` and `lane`: a card that `value` does not place comes last in its column. A promise it gives back keeps the form waiting; one that fails keeps the name in the field, and says so. A column at its `limit` takes no new card. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
 | `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
@@ -459,6 +541,7 @@ Vue:
 | `lanes` | `readonly Lane[]` | Rows across the board, in order, such as a team or a person. Each card is in one lane, and each column has a part in every lane. A card whose lane is not here is left out. |
 | `canMove` | `(move: KanbanCardMove<Card> \| KanbanColumnMove<Column>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. Picked cards moved together go only where each of them may go: it is asked for each card. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
+| `onAdd` | `(card: KanbanNewCard<Column, Lane>) => unknown` | Gives each column, or each lane's part of it, a form for a new card under its cards, and is called with the name typed there and the place. The app adds the card to `cards`, with that `column` and `lane`: a card that `value` does not place comes last in its column. A promise it gives back keeps the form waiting; one that fails keeps the name in the field, and says so. A column at its `limit` takes no new card. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
 | `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
@@ -487,6 +570,7 @@ Holds the state. Renders a `<div>` with what a screen reader is told and the pla
 | `disabled` | `boolean` | No card and no column can be moved. |
 | `canMove` | `(move: KanbanCardMove<Card> \| KanbanColumnMove<Column>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. Picked cards moved together go only where each of them may go: it is asked for each card. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
+| `onAdd` | `(card: KanbanNewCard<Column, Lane>) => unknown` | Gives each column, or each lane's part of it, a form for a new card under its cards, and is called with the name typed there and the place. The app adds the card to `cards`, with that `column` and `lane`: a card that `value` does not place comes last in its column. A promise it gives back keeps the form waiting; one that fails keeps the name in the field, and says so. A column at its `limit` takes no new card. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
 | `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
@@ -519,6 +603,7 @@ Holds the state. Renders a `<div>` with what a screen reader is told and the pla
 | `lanes` | `readonly Lane[]` | Rows across the board, in order, such as a team or a person. Each card is in one lane, and each column has a part in every lane. A card whose lane is not here is left out. |
 | `canMove` | `(move: KanbanCardMove<Card> \| KanbanColumnMove<Column>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. Picked cards moved together go only where each of them may go: it is asked for each card. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
+| `onAdd` | `(card: KanbanNewCard<Column, Lane>) => unknown` | Gives each column, or each lane's part of it, a form for a new card under its cards, and is called with the name typed there and the place. The app adds the card to `cards`, with that `column` and `lane`: a card that `value` does not place comes last in its column. A promise it gives back keeps the form waiting; one that fails keeps the name in the field, and says so. A column at its `limit` takes no new card. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
 | `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
@@ -812,6 +897,90 @@ Vue:
 
 Not in Vue.
 
+### KanbanAdd
+
+React:
+
+With `onAdd`, under the cards of a column, or with lanes of a cell: a `<div>`, drawn while its cards are shown. Without children, the button, or the form once it is open.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanAddTrigger
+
+React:
+
+The button that opens the form for a new card; off while the column is full.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanAddForm
+
+React:
+
+The form for a new card: a `<form>`. Without children, its field and its two buttons.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanAddInput
+
+React:
+
+The field of the new card's name: an `<input>` that keeps its own text. Give it no `value`.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanAddSubmit
+
+React:
+
+The button that adds the card.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanAddCancel
+
+React:
+
+The button that closes the form.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
 ### useKanban
 
 React:
@@ -842,6 +1011,8 @@ The board without components. Spread the attributes on your own elements.
 | `setSelected` (required) | `(values: Card["value"][]) => void` | With `multiple`: picks the cards of these values, and lets the others go. |
 | `settle` (required) | `() => void` | For the adapter, after the board is drawn: slides things into place and keeps the focus. |
 | `cardList` (required) | `(props: KanbanCardListProps<Column, Lane>) => KanbanCardList<Card>` | The cards of a column, or of a lane's part of it, to draw: all of them, or with `virtual` some. |
+| `canAdd` (required) | `(props: KanbanAddProps<Column, Lane>) => boolean` | With `onAdd`: whether a column, or with lanes a lane's part of it, has a form for a new card now. It has none while its cards are hidden. |
+| `isAdding` (required) | `(props: KanbanAddProps<Column, Lane>) => boolean` | Whether its form for a new card is open. |
 | `getRootProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your root element. |
 | `getLabelProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your label element. |
 | `getContentProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your content element. |
@@ -863,6 +1034,12 @@ The board without components. Spread the attributes on your own elements.
 | `getCellContentProps` (required) | `(props: KanbanCellProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | The cards of a lane's part of a column. |
 | `getCardProps` (required) | `(props: CardPartProps<Card>) => HTMLAttributes<HTMLElement>` | Attributes for your card element. |
 | `getCardHandleProps` (required) | `(props: CardPartProps<Card>) => HTMLAttributes<HTMLElement>` | Attributes for your card-handle element. |
+| `getAddProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | Under the cards of a column, or with lanes of a lane's part of it: the place for a new card. |
+| `getAddTriggerProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | The button that opens the form; off, and saying why, while the column is full. |
+| `getAddFormProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | The form: its field and its buttons. Escape closes it. |
+| `getAddInputProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | The field of the new card's name: an `<input>`, or a `<textarea>` where Enter adds it too. |
+| `getAddSubmitProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | Attributes for your add-submit element. |
+| `getAddCancelProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | Attributes for your add-cancel element. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your instructions element. |
 | `getStatusProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your status element. |
 | `getOverlayProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your overlay element. |
@@ -895,6 +1072,8 @@ The board without components: bind the attributes to your own elements with `v-b
 | `setSelected` (required) | `(values: Card["value"][]) => void` | With `multiple`: picks the cards of these values, and lets the others go. |
 | `settle` (required) | `() => void` | For the adapter, after the board is drawn: slides things into place and keeps the focus. |
 | `cardList` (required) | `(props: KanbanCardListProps<Column, Lane>) => KanbanCardList<Card>` | The cards of a column, or of a lane's part of it, to draw: all of them, or with `virtual` some. |
+| `canAdd` (required) | `(props: KanbanAddProps<Column, Lane>) => boolean` | With `onAdd`: whether a column, or with lanes a lane's part of it, has a form for a new card now. It has none while its cards are hidden. |
+| `isAdding` (required) | `(props: KanbanAddProps<Column, Lane>) => boolean` | Whether its form for a new card is open. |
 | `getRootProps` (required) | `() => HTMLAttributes` | Attributes for your root element. |
 | `getLabelProps` (required) | `() => HTMLAttributes` | Attributes for your label element. |
 | `getContentProps` (required) | `() => HTMLAttributes` | Attributes for your content element. |
@@ -916,6 +1095,12 @@ The board without components: bind the attributes to your own elements with `v-b
 | `getCellContentProps` (required) | `(props: KanbanCellProps<Column, Lane>) => HTMLAttributes` | The cards of a lane's part of a column. |
 | `getCardProps` (required) | `(props: KanbanCardProps<Card>) => HTMLAttributes` | Attributes for your card element. |
 | `getCardHandleProps` (required) | `(props: KanbanCardProps<Card>) => HTMLAttributes` | Attributes for your card-handle element. |
+| `getAddProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes` | Under the cards of a column, or with lanes of a lane's part of it: the place for a new card. |
+| `getAddTriggerProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes` | The button that opens the form; off, and saying why, while the column is full. |
+| `getAddFormProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes` | The form: its field and its buttons. Escape closes it. |
+| `getAddInputProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes` | The field of the new card's name: an `<input>`, or a `<textarea>` where Enter adds it too. |
+| `getAddSubmitProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes` | Attributes for your add-submit element. |
+| `getAddCancelProps` (required) | `(props: KanbanAddProps<Column, Lane>) => HTMLAttributes` | Attributes for your add-cancel element. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes` | Attributes for your instructions element. |
 | `getStatusProps` (required) | `() => HTMLAttributes` | Attributes for your status element. |
 | `getOverlayProps` (required) | `() => HTMLAttributes` | Attributes for your overlay element. |
