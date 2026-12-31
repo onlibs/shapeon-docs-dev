@@ -1,6 +1,6 @@
 # Kanban
 
-A board of columns with cards: drag a card to its place, or a column along the board, or move them with the keys from their handles.
+A board of columns with cards: drag a card to its place, or a column along the board, or move them with the keys from their handles. Lanes split the board into rows, such as teams or people.
 
 React:
 
@@ -101,22 +101,117 @@ onMove: (move) => api.saveMove(move) // a failed request puts the card back
 
 The toggle in a column's header hides its cards. `collapsed` (React, with `onCollapsedChange`) or `v-model:collapsed` (Vue) are the values of the collapsed columns; `defaultCollapsed` the ones at first. A card dragged or moved to a collapsed column goes to its end.
 
+### Lanes
+
+`lanes` are rows across the board, such as teams or people. Each card names its `lane`, and each column has a part in every lane.
+
+React:
+
+```tsx
+import { Kanban, type KanbanColumnValue } from '@shapeon/react/kanban'
+import { useState } from 'react'
+
+const stages = [
+  { value: 'todo', label: 'To do' },
+  { value: 'doing', label: 'Doing', limit: 3 },
+  { value: 'done', label: 'Done' },
+]
+const teams = [
+  { value: 'design', label: 'Design' },
+  { value: 'build', label: 'Build' },
+]
+const work = [
+  { value: 'logo', label: 'Draw the logo', column: 'todo', lane: 'design' },
+  { value: 'menu', label: 'Lay out the menu', column: 'doing', lane: 'design' },
+  { value: 'login', label: 'Sign-in page', column: 'todo', lane: 'build' },
+  { value: 'search', label: 'Search', column: 'doing', lane: 'build' },
+  { value: 'deploy', label: 'Deploy', column: 'done', lane: 'build' },
+]
+
+export function TeamBoard() {
+  const [board, setBoard] = useState<KanbanColumnValue[]>()
+  const done = board
+    ?.filter((part) => part.column === 'done')
+    .reduce((count, part) => count + part.cards.length, 0)
+  return (
+    <>
+      <Kanban
+        label="Release"
+        columns={stages}
+        cards={work}
+        lanes={teams}
+        value={board}
+        onValueChange={setBoard}
+      />
+      <p>{done === undefined ? 'Not moved yet' : `${done} done`}</p>
+    </>
+  )
+}
+```
+
+Vue:
+
+```vue
+<script setup lang="ts">
+import { Kanban, type KanbanColumnValue } from '@shapeon/vue/kanban'
+import { computed, ref } from 'vue'
+
+const stages = [
+  { value: 'todo', label: 'To do' },
+  { value: 'doing', label: 'Doing', limit: 3 },
+  { value: 'done', label: 'Done' },
+]
+const teams = [
+  { value: 'design', label: 'Design' },
+  { value: 'build', label: 'Build' },
+]
+const work = [
+  { value: 'logo', label: 'Draw the logo', column: 'todo', lane: 'design' },
+  { value: 'menu', label: 'Lay out the menu', column: 'doing', lane: 'design' },
+  { value: 'login', label: 'Sign-in page', column: 'todo', lane: 'build' },
+  { value: 'search', label: 'Search', column: 'doing', lane: 'build' },
+  { value: 'deploy', label: 'Deploy', column: 'done', lane: 'build' },
+]
+const board = ref<KanbanColumnValue[]>()
+const done = computed(() =>
+  board.value
+    ?.filter((part) => part.column === 'done')
+    .reduce((count, part) => count + part.cards.length, 0),
+)
+</script>
+
+<template>
+  <Kanban v-model="board" label="Release" :columns="stages" :cards="work" :lanes="teams" />
+  <p>{{ done === undefined ? 'Not moved yet' : `${done} done` }}</p>
+</template>
+```
+
+The value then has one entry for each lane's part of each column, `{ column, lane, cards }`, lane after lane. The columns keep one order in every lane: a column dragged along the board moves in all of them. A card whose lane is not in `lanes` is left out, as is one whose column is not in `columns`. `onValueChange` also gets `lanes`: each lane with its parts of the columns, with the items.
+
+A card dragged over another lane goes to that lane's part of the column under the pointer; `data-over` marks the lane and the part. With the keys, ↓ past the last card of a part goes on to the top of the same column in the lane below, and ↑ past the first goes to the end of the lane above. `move.from` and `move.to` then also have the `lane`.
+
+A `limit` counts a column's cards in all its lanes. A card that only changes lanes stays in its column, so a full column does not stop it. `disabled` on a lane keeps its cards and takes none.
+
+The toggle in a lane's header hides its cards. `collapsedLanes` (React, with `onCollapsedLanesChange`) or `v-model:collapsedLanes` (Vue) are the values of the collapsed lanes; `defaultCollapsedLanes` the ones at first. A collapsed column hides its part in every lane.
+
 ### Your own markup
 
 The parts are `KanbanRoot`, `KanbanLabel`, `KanbanContent`, `KanbanColumn`, `KanbanColumnHeader`, `KanbanColumnHandle`, `KanbanColumnTitle`, `KanbanColumnCount`, `KanbanColumnToggle`, `KanbanColumnContent`, `KanbanCard` and `KanbanCardHandle`. A column takes its `column` and a card its `card`; the other parts go inside them. `useKanban` gives their attributes for your own elements; then also render the root's parts for screen readers and the copy: `getInstructionsProps`, `getStatusProps` and `getOverlayProps`.
+
+With lanes, the content holds a `KanbanColumnRow` with each `KanbanColumn` and its header only, then each `KanbanLane` with its `lane`. A lane has a `KanbanLaneHeader` (`KanbanLaneToggle`, `KanbanLaneTitle`, `KanbanLaneCount`) and a `KanbanLaneContent` with a `KanbanCell` for each column, given its `column`, each with a `KanbanCellContent` of cards.
 
 ## Accessibility
 
 | Key | Does |
 |---|---|
 | Space, Enter | On a handle: picks its card or column up, and puts it down. |
-| ↓, ↑ | Moves the card held one place on or back in its column. |
+| ↓, ↑ | Moves the card held one place on or back in its column; with lanes, past the end, on to the lane below or above. |
 | →, ← | Moves the card held to the next column, or the column held one place along; right to left with `dir="rtl"`. |
 | Home, End | Moves it to the first or the last place. |
 | Escape | Puts it back where it was. |
 | Tab | Puts it back, and moves the focus on. |
 
-Each column is a group named by its title, its cards a list. A handle is a button named after its card or column ("Move card Write the report", "Move column Done") that points at hidden instructions with `aria-describedby`. While something is held, a live region says where it is: picked up, each place it moves to, put down, put back, or sent back by the app, as "Doing, position 2 of 3". What is held by the keys moves itself and keeps the focus on its handle; the copy that follows a pointer is hidden from screen readers. The toggle of a column tells with `aria-expanded` whether its cards show. The words are in the texts of the provider, in English, Uzbek and Russian.
+Each column is a group named by its title, its cards a list. A handle is a button named after its card or column ("Move card Write the report", "Move column Done") that points at hidden instructions with `aria-describedby`. While something is held, a live region says where it is: picked up, each place it moves to, put down, put back, or sent back by the app, as "Doing, position 2 of 3". What is held by the keys moves itself and keeps the focus on its handle; the copy that follows a pointer is hidden from screen readers. The toggle of a column tells with `aria-expanded` whether its cards show. With lanes, each lane is a group named by its title, the list of each of its parts is named by its column and its lane ("To do Design"), and what is said names the lane too: "Doing, lane Build, position 1 of 2". The words are in the texts of the provider, in English, Uzbek and Russian.
 
 ## Styling
 
@@ -124,7 +219,8 @@ Each column is a group named by its title, its cards a list. A handle is a butto
 |---|---|---|
 | `kanban-root` | `<div>` | `data-dragging="pointer"` / `"keyboard"`, `data-disabled` |
 | `kanban-label` | `<div>` | |
-| `kanban-content` | `<div>` | |
+| `kanban-content` | `<div>` | `data-lanes` with lanes |
+| `kanban-column-row` | `<div>` | with lanes: the columns' headers |
 | `kanban-column` | `<section>` | `data-value`, `data-dragging`, `data-over`, `data-full`, `data-collapsed`, `data-pending`, `data-disabled` |
 | `kanban-column-header` | `<div>` | |
 | `kanban-column-handle` | `<button>` | `data-disabled` |
@@ -132,11 +228,19 @@ Each column is a group named by its title, its cards a list. A handle is a butto
 | `kanban-column-count` | `<span>` | `data-full` |
 | `kanban-column-toggle` | `<button>` | `aria-expanded` |
 | `kanban-column-content` | `<ul>` | `hidden` while collapsed |
+| `kanban-lane` | `<div>` | `data-value`, `data-over`, `data-collapsed`, `data-disabled` |
+| `kanban-lane-header` | `<div>` | |
+| `kanban-lane-toggle` | `<button>` | `aria-expanded` |
+| `kanban-lane-title` | `<h3>` | |
+| `kanban-lane-count` | `<span>` | |
+| `kanban-lane-content` | `<div>` | `hidden` while collapsed |
+| `kanban-cell` | `<div>` | `data-column`, `data-lane`, `data-over`, `data-dragging` (its column's), `data-full`, `data-collapsed`, `data-disabled` |
+| `kanban-cell-content` | `<ul>` | `hidden` while its column is collapsed |
 | `kanban-card` | `<li>` | `data-value`, `data-dragging`, `data-pending`, `data-disabled` |
 | `kanban-card-handle` | `<button>` | `data-disabled` |
 | `kanban-overlay` | `<div>` | the copy that follows the pointer, with `data-drag-copy` |
 
-The kit sets the width of a column with `--shapeon-kanban-column` (18rem) and the most a column's cards take before they scroll with `--shapeon-kanban-height` (32rem). Cards and columns slide to their new places in 150 ms, and not at all for users who ask for less motion.
+The kit sets the width of a column with `--shapeon-kanban-column` (18rem) and the most a column's cards take before they scroll with `--shapeon-kanban-height` (32rem). With lanes, a lane grows with its cards and the page scrolls; the name of a lane stays in view while the board scrolls along. Cards and columns slide to their new places in 150 ms, and not at all for users who ask for less motion.
 
 ## API
 
@@ -148,18 +252,22 @@ React:
 
 | Prop | Type | Description |
 |---|---|---|
-| `onValueChange` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card>) => void` | Called with the new board; `details.move` tells what moved, `null` when a move is put back. |
+| `onValueChange` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card, Lane>) => void` | Called with the new board; `details.move` tells what moved, `null` when a move is put back. |
 | `onCollapsedChange` | `(collapsed: Column["value"][]) => void` | Called with the values of the collapsed columns. |
+| `onCollapsedLanesChange` | `(collapsed: Lane["value"][]) => void` | Called with the values of the collapsed lanes. |
 | `columns` (required) | `readonly Column[]` | The columns, in any order: `value` puts them in order. |
 | `cards` (required) | `readonly Card[]` | The cards: each in the column `value` puts it in, or else in its own `column`. |
-| `value` | `KanbanColumnValue[]` | The board: the columns in order, each with its cards in order, as values. |
+| `lanes` | `readonly Lane[]` | Rows across the board, in order, such as a team or a person. Each card is in one lane, and each column has a part in every lane. A card whose lane is not here is left out. |
+| `value` | `KanbanColumnValue[]` | The board: the columns in order, each with its cards in order, as values; with lanes, one entry for each lane's part of each column. |
 | `defaultValue` | `KanbanColumnValue[]` | The board at first, when `value` is not set. Default: the columns and cards in their own order. |
 | `disabled` | `boolean` | No card and no column can be moved. |
 | `canMove` | `(move: KanbanMove<Column, Card>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
-| `api` | `UseKanbanReturn<Column, Card>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
+| `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
+| `defaultCollapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden at first, when `collapsedLanes` is not set. |
+| `api` | `UseKanbanReturn<Column, Card, Lane>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
 | `label` | `ReactNode` | The name of the board, shown above it. |
 | `renderCard` | `(card: Card) => ReactNode` | Content of a card, after its handle. Default: its text. |
 
@@ -168,17 +276,21 @@ Vue:
 | Prop | Type | Description |
 |---|---|---|
 | `modelValue` | `readonly KanbanColumnValue[]` | The board, for `v-model`. |
-| `onUpdate:modelValue` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card>) => void` | The second argument tells what moved, or `move: null` when a move is put back. |
+| `onUpdate:modelValue` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card, Lane>) => void` | The second argument tells what moved, or `move: null` when a move is put back. |
 | `onUpdate:collapsed` | `(collapsed: Column["value"][]) => void` | The collapsed columns, for `v-model:collapsed`. |
+| `onUpdate:collapsedLanes` | `(collapsed: Lane["value"][]) => void` | The collapsed lanes, for `v-model:collapsedLanes`. |
 | `defaultValue` | `KanbanColumnValue[]` | The board at first, when `value` is not set. Default: the columns and cards in their own order. |
 | `disabled` | `boolean` | No card and no column can be moved. |
 | `columns` (required) | `readonly Column[]` | The columns, in any order: `value` puts them in order. |
 | `cards` (required) | `readonly Card[]` | The cards: each in the column `value` puts it in, or else in its own `column`. |
+| `lanes` | `readonly Lane[]` | Rows across the board, in order, such as a team or a person. Each card is in one lane, and each column has a part in every lane. A card whose lane is not here is left out. |
 | `canMove` | `(move: KanbanMove<Column, Card>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
-| `api` | `UseKanbanReturn<Column, Card> \| KanbanApi<Column, Card, HTMLAttributes>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the start, or never. |
+| `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
+| `defaultCollapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden at first, when `collapsedLanes` is not set. |
+| `api` | `UseKanbanReturn<Column, Card, Lane> \| KanbanApi<Column, Card, Lane, HTMLAttributes>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the start, or never. |
 | `as` | `As` | Render another element or component instead, e.g. `:as="RouterLink"` or `:as="Button"`. Its root must be one DOM element. |
 | `label` | `string` | The name of the board, shown above it. Or the `label` slot. |
 
@@ -190,18 +302,22 @@ Holds the state. Renders a `<div>` with what a screen reader is told and the pla
 
 | Prop | Type | Description |
 |---|---|---|
-| `onValueChange` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card>) => void` | Called with the new board; `details.move` tells what moved, `null` when a move is put back. |
+| `onValueChange` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card, Lane>) => void` | Called with the new board; `details.move` tells what moved, `null` when a move is put back. |
 | `onCollapsedChange` | `(collapsed: Column["value"][]) => void` | Called with the values of the collapsed columns. |
+| `onCollapsedLanesChange` | `(collapsed: Lane["value"][]) => void` | Called with the values of the collapsed lanes. |
 | `columns` (required) | `readonly Column[]` | The columns, in any order: `value` puts them in order. |
 | `cards` (required) | `readonly Card[]` | The cards: each in the column `value` puts it in, or else in its own `column`. |
-| `value` | `KanbanColumnValue[]` | The board: the columns in order, each with its cards in order, as values. |
+| `lanes` | `readonly Lane[]` | Rows across the board, in order, such as a team or a person. Each card is in one lane, and each column has a part in every lane. A card whose lane is not here is left out. |
+| `value` | `KanbanColumnValue[]` | The board: the columns in order, each with its cards in order, as values; with lanes, one entry for each lane's part of each column. |
 | `defaultValue` | `KanbanColumnValue[]` | The board at first, when `value` is not set. Default: the columns and cards in their own order. |
 | `disabled` | `boolean` | No card and no column can be moved. |
 | `canMove` | `(move: KanbanMove<Column, Card>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
-| `api` | `UseKanbanReturn<Column, Card>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
+| `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
+| `defaultCollapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden at first, when `collapsedLanes` is not set. |
+| `api` | `UseKanbanReturn<Column, Card, Lane>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
 
 Vue:
 
@@ -210,17 +326,21 @@ Holds the state. Renders a `<div>` with what a screen reader is told and the pla
 | Prop | Type | Description |
 |---|---|---|
 | `modelValue` | `readonly KanbanColumnValue[]` | The board, for `v-model`. |
-| `onUpdate:modelValue` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card>) => void` | The second argument tells what moved, or `move: null` when a move is put back. |
+| `onUpdate:modelValue` | `(value: KanbanColumnValue[], details: KanbanChange<Column, Card, Lane>) => void` | The second argument tells what moved, or `move: null` when a move is put back. |
 | `onUpdate:collapsed` | `(collapsed: Column["value"][]) => void` | The collapsed columns, for `v-model:collapsed`. |
+| `onUpdate:collapsedLanes` | `(collapsed: Lane["value"][]) => void` | The collapsed lanes, for `v-model:collapsedLanes`. |
 | `defaultValue` | `KanbanColumnValue[]` | The board at first, when `value` is not set. Default: the columns and cards in their own order. |
 | `disabled` | `boolean` | No card and no column can be moved. |
 | `columns` (required) | `readonly Column[]` | The columns, in any order: `value` puts them in order. |
 | `cards` (required) | `readonly Card[]` | The cards: each in the column `value` puts it in, or else in its own `column`. |
+| `lanes` | `readonly Lane[]` | Rows across the board, in order, such as a team or a person. Each card is in one lane, and each column has a part in every lane. A card whose lane is not here is left out. |
 | `canMove` | `(move: KanbanMove<Column, Card>) => boolean` | Whether a card or a column may go to a place; a place it may not go to is passed over. |
 | `onMove` | `(move: KanbanMove<Column, Card>) => unknown` | Called once a move is shown. A promise it gives back that fails puts the card or the column back where it was, and says so; until it settles, the card or the column cannot be moved. |
 | `collapsed` | `Column["value"][]` | The columns whose cards are hidden, by value. |
 | `defaultCollapsed` | `Column["value"][]` | The columns whose cards are hidden at first, when `collapsed` is not set. |
-| `api` | `UseKanbanReturn<Column, Card> \| KanbanApi<Column, Card, HTMLAttributes>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the start, or never. |
+| `collapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden, by value. |
+| `defaultCollapsedLanes` | `Lane["value"][]` | The lanes whose cards are hidden at first, when `collapsedLanes` is not set. |
+| `api` | `UseKanbanReturn<Column, Card, Lane> \| KanbanApi<Column, Card, Lane, HTMLAttributes>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the start, or never. |
 | `as` | `As` | Render another element or component instead, e.g. `:as="RouterLink"` or `:as="Button"`. Its root must be one DOM element. |
 
 ### KanbanLabel
@@ -241,7 +361,21 @@ Not in Vue.
 
 React:
 
-The columns: a `<div>`. Without children, each column with its header and its cards.
+The columns: a `<div>`. Without children, each column with its header and its cards; with lanes, the columns' headers, then each lane.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanColumnRow
+
+React:
+
+With lanes: the row of the columns' headers, above the lanes.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -350,6 +484,120 @@ Vue:
 
 Not in Vue.
 
+### KanbanLane
+
+React:
+
+One lane: a `<div>` with its header and its part of every column. Give it its `lane`.
+
+| Prop | Type | Description |
+|---|---|---|
+| `lane` (required) | `KanbanLaneData<ItemValue>` | The lane it stands for, one of `lanes`. |
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanLaneHeader
+
+React:
+
+The top of a lane: its name, its count and its toggle.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanLaneTitle
+
+React:
+
+The name of a lane: an `<h3>`, which names the lane and its parts of the columns.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanLaneCount
+
+React:
+
+How many cards a lane has. Without children, "3".
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanLaneToggle
+
+React:
+
+The button that hides or shows the cards of its lane.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanLaneContent
+
+React:
+
+A lane's parts of the columns: a `<div>`, hidden while the lane is collapsed.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanCell
+
+React:
+
+A lane's part of a column: a `<div>`. Give it its `column`; put it in a lane.
+
+| Prop | Type | Description |
+|---|---|---|
+| `column` (required) | `KanbanColumnData<ItemValue>` | The column it stands for, one of `columns`. |
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### KanbanCellContent
+
+React:
+
+The cards of a lane's part of a column: a `<ul>`, hidden while the column is collapsed.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
 ### KanbanCard
 
 React:
@@ -387,28 +635,42 @@ The board without components. Spread the attributes on your own elements.
 
 | Returns | Type | Description |
 |---|---|---|
-| `columns` (required) | `KanbanColumnView<Column, Card>[]` | The columns with their cards as they are shown: in a drag, with the dragged one where it would go. |
+| `columns` (required) | `KanbanColumnView<Column, Card, KanbanLaneData<ItemValue>>[]` | The columns with their cards as they are shown: in a drag, with the dragged one where it would go. With lanes, each column has all its cards, lane after lane. |
+| `lanes` (required) | `KanbanLaneView<Column, Card, Lane>[]` | With `lanes`: each lane with its part of every column, as they are shown. Without, or with no lane, empty: the board is then drawn as columns. |
 | `value` (required) | `KanbanColumnValue[]` | The board now, as values. |
 | `dragging` (required) | `KanbanDragging<Column, Card> \| null` | The card or the column being dragged, or `null`. |
 | `collapsed` (required) | `Column["value"][]` | The values of the collapsed columns. |
+| `collapsedLanes` (required) | `Lane["value"][]` | The values of the collapsed lanes. |
 | `instructions` (required) | `string` | The words of the instructions part: how to move a card or a column with the keys. |
 | `announcement` (required) | `string` | The words of the status part: what the board last said. |
 | `isCollapsed` (required) | `(column: Column) => boolean` | Whether a column's cards are hidden. |
-| `isFull` (required) | `(column: Column) => boolean` | Whether a column has as many cards as its `limit`. |
+| `isLaneCollapsed` (required) | `(lane: Lane) => boolean` | Whether a lane's cards are hidden. |
+| `isFull` (required) | `(column: Column) => boolean` | Whether a column has as many cards as its `limit`, in all its lanes. |
 | `countOf` (required) | `(column: Column) => string` | The count of a column's cards, with its limit when it has one: "3" or "3 / 5". |
+| `laneCountOf` (required) | `(lane: Lane) => string` | The count of a lane's cards: "3". |
 | `setValue` (required) | `(value: KanbanColumnValue[]) => void` | Puts the board in an order, from outside. |
 | `setCollapsed` (required) | `(column: Column, collapsed: boolean) => void` | Hides or shows a column's cards. |
+| `setLaneCollapsed` (required) | `(lane: Lane, collapsed: boolean) => void` | Hides or shows a lane's cards. |
 | `settle` (required) | `() => void` | For the adapter, after the board is drawn: slides things into place and keeps the focus. |
 | `getRootProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your root element. |
 | `getLabelProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your label element. |
 | `getContentProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your content element. |
+| `getColumnRowProps` (required) | `() => HTMLAttributes<HTMLElement>` | With lanes: the row of the columns, above the lanes. |
 | `getColumnProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | Attributes for your column element. |
 | `getColumnHeaderProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | Attributes for your column-header element. |
 | `getColumnTitleProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | Attributes for your column-title element. |
 | `getColumnCountProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | How many cards a column has, and its limit: "3" or "3 / 5". |
 | `getColumnHandleProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | Attributes for your column-handle element. |
 | `getColumnToggleProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | Attributes for your column-toggle element. |
-| `getColumnContentProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | Attributes for your column-content element. |
+| `getColumnContentProps` (required) | `(props: ColumnPartProps<Column>) => HTMLAttributes<HTMLElement>` | Without lanes: the cards of a column. |
+| `getLaneProps` (required) | `(props: LanePartProps<Lane>) => HTMLAttributes<HTMLElement>` | Attributes for your lane element. |
+| `getLaneHeaderProps` (required) | `(props: LanePartProps<Lane>) => HTMLAttributes<HTMLElement>` | Attributes for your lane-header element. |
+| `getLaneTitleProps` (required) | `(props: LanePartProps<Lane>) => HTMLAttributes<HTMLElement>` | Attributes for your lane-title element. |
+| `getLaneCountProps` (required) | `(props: LanePartProps<Lane>) => HTMLAttributes<HTMLElement>` | Attributes for your lane-count element. |
+| `getLaneToggleProps` (required) | `(props: LanePartProps<Lane>) => HTMLAttributes<HTMLElement>` | Attributes for your lane-toggle element. |
+| `getLaneContentProps` (required) | `(props: LanePartProps<Lane>) => HTMLAttributes<HTMLElement>` | A lane's parts of the columns. |
+| `getCellProps` (required) | `(props: KanbanCellProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | A lane's part of a column. |
+| `getCellContentProps` (required) | `(props: KanbanCellProps<Column, Lane>) => HTMLAttributes<HTMLElement>` | The cards of a lane's part of a column. |
 | `getCardProps` (required) | `(props: CardPartProps<Card>) => HTMLAttributes<HTMLElement>` | Attributes for your card element. |
 | `getCardHandleProps` (required) | `(props: CardPartProps<Card>) => HTMLAttributes<HTMLElement>` | Attributes for your card-handle element. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your instructions element. |
@@ -421,28 +683,42 @@ The board without components: bind the attributes to your own elements with `v-b
 
 | Returns | Type | Description |
 |---|---|---|
-| `columns` (required) | `KanbanColumnView<Column, Card>[]` | The columns with their cards as they are shown: in a drag, with the dragged one where it would go. |
+| `columns` (required) | `KanbanColumnView<Column, Card, KanbanLaneData<ItemValue>>[]` | The columns with their cards as they are shown: in a drag, with the dragged one where it would go. With lanes, each column has all its cards, lane after lane. |
+| `lanes` (required) | `KanbanLaneView<Column, Card, Lane>[]` | With `lanes`: each lane with its part of every column, as they are shown. Without, or with no lane, empty: the board is then drawn as columns. |
 | `value` (required) | `KanbanColumnValue[]` | The board now, as values. |
 | `dragging` (required) | `KanbanDragging<Column, Card> \| null` | The card or the column being dragged, or `null`. |
 | `collapsed` (required) | `Column["value"][]` | The values of the collapsed columns. |
+| `collapsedLanes` (required) | `Lane["value"][]` | The values of the collapsed lanes. |
 | `instructions` (required) | `string` | The words of the instructions part: how to move a card or a column with the keys. |
 | `announcement` (required) | `string` | The words of the status part: what the board last said. |
 | `isCollapsed` (required) | `(column: Column) => boolean` | Whether a column's cards are hidden. |
-| `isFull` (required) | `(column: Column) => boolean` | Whether a column has as many cards as its `limit`. |
+| `isLaneCollapsed` (required) | `(lane: Lane) => boolean` | Whether a lane's cards are hidden. |
+| `isFull` (required) | `(column: Column) => boolean` | Whether a column has as many cards as its `limit`, in all its lanes. |
 | `countOf` (required) | `(column: Column) => string` | The count of a column's cards, with its limit when it has one: "3" or "3 / 5". |
+| `laneCountOf` (required) | `(lane: Lane) => string` | The count of a lane's cards: "3". |
 | `setValue` (required) | `(value: KanbanColumnValue[]) => void` | Puts the board in an order, from outside. |
 | `setCollapsed` (required) | `(column: Column, collapsed: boolean) => void` | Hides or shows a column's cards. |
+| `setLaneCollapsed` (required) | `(lane: Lane, collapsed: boolean) => void` | Hides or shows a lane's cards. |
 | `settle` (required) | `() => void` | For the adapter, after the board is drawn: slides things into place and keeps the focus. |
 | `getRootProps` (required) | `() => HTMLAttributes` | Attributes for your root element. |
 | `getLabelProps` (required) | `() => HTMLAttributes` | Attributes for your label element. |
 | `getContentProps` (required) | `() => HTMLAttributes` | Attributes for your content element. |
+| `getColumnRowProps` (required) | `() => HTMLAttributes` | With lanes: the row of the columns, above the lanes. |
 | `getColumnProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | Attributes for your column element. |
 | `getColumnHeaderProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | Attributes for your column-header element. |
 | `getColumnTitleProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | Attributes for your column-title element. |
 | `getColumnCountProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | How many cards a column has, and its limit: "3" or "3 / 5". |
 | `getColumnHandleProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | Attributes for your column-handle element. |
 | `getColumnToggleProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | Attributes for your column-toggle element. |
-| `getColumnContentProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | Attributes for your column-content element. |
+| `getColumnContentProps` (required) | `(props: KanbanColumnProps<Column>) => HTMLAttributes` | Without lanes: the cards of a column. |
+| `getLaneProps` (required) | `(props: KanbanLaneProps<Lane>) => HTMLAttributes` | Attributes for your lane element. |
+| `getLaneHeaderProps` (required) | `(props: KanbanLaneProps<Lane>) => HTMLAttributes` | Attributes for your lane-header element. |
+| `getLaneTitleProps` (required) | `(props: KanbanLaneProps<Lane>) => HTMLAttributes` | Attributes for your lane-title element. |
+| `getLaneCountProps` (required) | `(props: KanbanLaneProps<Lane>) => HTMLAttributes` | Attributes for your lane-count element. |
+| `getLaneToggleProps` (required) | `(props: KanbanLaneProps<Lane>) => HTMLAttributes` | Attributes for your lane-toggle element. |
+| `getLaneContentProps` (required) | `(props: KanbanLaneProps<Lane>) => HTMLAttributes` | A lane's parts of the columns. |
+| `getCellProps` (required) | `(props: KanbanCellProps<Column, Lane>) => HTMLAttributes` | A lane's part of a column. |
+| `getCellContentProps` (required) | `(props: KanbanCellProps<Column, Lane>) => HTMLAttributes` | The cards of a lane's part of a column. |
 | `getCardProps` (required) | `(props: KanbanCardProps<Card>) => HTMLAttributes` | Attributes for your card element. |
 | `getCardHandleProps` (required) | `(props: KanbanCardProps<Card>) => HTMLAttributes` | Attributes for your card-handle element. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes` | Attributes for your instructions element. |
