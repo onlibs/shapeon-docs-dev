@@ -1,0 +1,5 @@
+# The dev site of Shapeon: what is not released yet. Every page says noindex; the docs are at
+# https://shapeon.onlibs.dev.
+User-agent: *
+Allow: /
+Disallow: /*.md$
