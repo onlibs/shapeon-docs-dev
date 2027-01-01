@@ -117,7 +117,7 @@ A rule has `FREQ` (`DAILY`, `WEEKLY`, `MONTHLY` or `YEARLY`) and may have:
 
 A rule with anything else is not read, and the event is shown once. The calendar warns in development, also of a time zone it does not know and of a count that is not reached. It draws at most 1000 times of one event in the days shown, and reads at most 1000 exceptions.
 
-Each time is a button of its own, whose name says it repeats. A click tells which time it is: `onEventClick` gets its start and end as the second argument, in the forms of `start` and `end`. An event that repeats is not moved by a drag or the keys.
+Each time is a button of its own, whose name says it repeats. A click tells which time it is: `onEventClick` gets its start and end as the second argument, in the forms of `start` and `end`. With `onEventChange`, a time moved by a drag or the keys asks which of the times change: see [Moving a time that repeats](#moving-a-time-that-repeats).
 
 ```tsx
 const events = [
@@ -226,6 +226,107 @@ function create({ start, end, allDay }: CalendarRange) {
 - **The keys**: on an event, Shift with an arrow picks it up and moves it, and Shift with Page Up or Page Down makes it end earlier or later; then the arrows go on without Shift, Enter or Space puts it down, and Escape calls it off. The view follows the event, and the focus stays on it.
 - **A finger** holds an event still for a moment before it drags, so that the page still scrolls; the edge of an event takes a finger at once.
 
+### Moving a time that repeats
+
+A time of an event that repeats, moved or made longer, asks over the calendar which times change: "This event", "This and following events", "All events", or "Cancel". The first time has no "This and following events". A rule that cannot go with the move offers "This event" alone: a monthly rule on the 31st has no day a day later in a short month. So does an event with more exceptions than the calendar reads, as it could not move them all; "This event" keeps every one of them. While the calendar asks, the time waits where it went, and the rest of the calendar waits too.
+
+React:
+
+```tsx
+import { Calendar, type CalendarEventData } from '@shapeon/react/calendar'
+import { useState } from 'react'
+
+const first: CalendarEventData[] = [
+  {
+    value: 'standup',
+    label: 'Standup',
+    start: '2027-01-04T10:00',
+    end: '2027-01-04T10:15',
+    repeat: 'FREQ=WEEKLY;BYDAY=MO,WE,FR',
+  },
+]
+
+export function Week() {
+  const [events, setEvents] = useState(first)
+  return (
+    <Calendar
+      events={events}
+      defaultDate="2027-01-05"
+      defaultView="week"
+      onEventChange={({ event, start, end, recurrence }) =>
+        setEvents((list) => [
+          ...list.map((one) =>
+            one.value !== event.value
+              ? one
+              : // The calendar worked out the change of the times the question was answered for.
+                recurrence
+                ? { ...one, ...recurrence.update }
+                : { ...one, start, end },
+          ),
+          // "This event" and "This and following events" make a new event: give it a value.
+          ...(recurrence?.add
+            ? [{ ...event, ...recurrence.add, value: `${event.value}-${list.length}` }]
+            : []),
+        ])
+      }
+    />
+  )
+}
+```
+
+Vue:
+
+```vue
+<script setup lang="ts">
+import { Calendar, type CalendarEventChange, type CalendarEventData } from '@shapeon/vue/calendar'
+import { ref } from 'vue'
+
+const events = ref<CalendarEventData[]>([
+  {
+    value: 'standup',
+    label: 'Standup',
+    start: '2027-01-04T10:00',
+    end: '2027-01-04T10:15',
+    repeat: 'FREQ=WEEKLY;BYDAY=MO,WE,FR',
+  },
+])
+
+function change({ event, start, end, recurrence }: CalendarEventChange) {
+  events.value = [
+    ...events.value.map((one) =>
+      one.value !== event.value
+        ? one
+        : // The calendar worked out the change of the times the question was answered for.
+          recurrence
+          ? { ...one, ...recurrence.update }
+          : { ...one, start, end },
+    ),
+    // "This event" and "This and following events" make a new event: give it a value.
+    ...(recurrence?.add
+      ? [{ ...event, ...recurrence.add, value: `${event.value}-${events.value.length}` }]
+      : []),
+  ]
+}
+</script>
+
+<template>
+  <Calendar :events="events" default-date="2027-01-05" default-view="week" @event-change="change" />
+</template>
+```
+
+`onEventChange` then gets `recurrence`, the change worked out for you: set `{ ...event, ...recurrence.update }` on the event, and when there is `recurrence.add`, add `{ ...event, ...recurrence.add, value }` with a value of your own. `start` and `end` are the new times of the time moved.
+
+- **This event**: the time goes into `except`, and `add` is the time alone, at its new place.
+- **This and following events**: the repeat ends before the time, by `UNTIL` or by the `COUNT` of the times before it, and `add` is a repeat of its own from the new place, with the times that are left. The other lines of the repeat, such as `EXDATE`, stay with it.
+- **All events**: the start and the end move, and the rule and `except` with them: moved a day later, `BYDAY=MO,WE` becomes `BYDAY=TU,TH`. There is no `add`.
+
+`repeatScope` decides without the question: `'this'`, `'following'` or `'all'` always changes those times, and a move they cannot take goes back. A function asks in your own way: it gets the event, the time moved, its new times and the answers there are, and gives back one of them, `null` to call the move off, or a promise of one. Until then the time waits where it went; the answer goes to the event as it is by then, and if it is gone, or no longer has that time, the move goes back. An answer that is not on offer calls the move off, and the calendar warns in development.
+
+```tsx
+<Calendar events={events} repeatScope="all" onEventChange={change} />
+<Calendar events={events} repeatScope={(question) => myDialog(question)} onEventChange={change} />
+```
+
 ### Time zones
 
 `timeZone` is the zone the calendar shows its events in; without it, the browser's. An event with a `timeZone` of its own keeps its times there and is shown in the calendar's: a call at 9:00 in New York is at 19:00 in Tashkent. A time that a zone skips, such as 2:30 on the night the clocks go forward, is read as the time after the jump; a time it has twice is read as the first.
@@ -248,7 +349,7 @@ The calendar is drawn on the server, with its days and events. The browser's tim
 
 ### Your own markup
 
-The parts are `CalendarRoot`, `CalendarHeader`, `CalendarTitle`, `CalendarPrevTrigger`, `CalendarNextTrigger`, `CalendarTodayTrigger`, `CalendarViews`, `CalendarViewTrigger`, `CalendarGrid`, `CalendarWeekday`, `CalendarWeek`, `CalendarDay`, `CalendarDayNumber`, `CalendarEvent`, `CalendarMore`, for a week and a day `CalendarDayHeader`, `CalendarTimes`, `CalendarColumn` and `CalendarNow`, and for a year `CalendarMonth`. Without children, the root draws the header and the grid, the grid its weeks, a week its days, and a day its number, its events and its "+2 more". In a week or a day, the grid draws the head of each day (its name and number), the row of whole days as a week, then the times, with a column for each day, its events at their times and the line of now. In a year, the grid draws a `CalendarMonth` for each of `months`: its name, then a grid of its weeks, whose days draw a number on the days of their own month only. A week takes its `week`, a day, its number, its head and its column their `day`, a view button its `view`, and an event its `event`, from the `weeks` of the calendar; `day.timed` are the events in its times. `renderEvent` (React) or the `event` slot (Vue) draws the content of each event; keep its name and time in it, in that order, as the name for screen readers has them. `useCalendar` gives the attributes for your own elements; then also render `getInstructionsProps` with the `instructions` in it, `getStatusProps` with the `announcement`, and in a `resizable` event a `<span>` with `getEventResizeProps`.
+The parts are `CalendarRoot`, `CalendarHeader`, `CalendarTitle`, `CalendarPrevTrigger`, `CalendarNextTrigger`, `CalendarTodayTrigger`, `CalendarViews`, `CalendarViewTrigger`, `CalendarGrid`, `CalendarWeekday`, `CalendarWeek`, `CalendarDay`, `CalendarDayNumber`, `CalendarEvent`, `CalendarMore`, for a week and a day `CalendarDayHeader`, `CalendarTimes`, `CalendarColumn` and `CalendarNow`, and for a year `CalendarMonth`. Without children, the root draws the header and the grid, the grid its weeks, a week its days, and a day its number, its events and its "+2 more". In a week or a day, the grid draws the head of each day (its name and number), the row of whole days as a week, then the times, with a column for each day, its events at their times and the line of now. In a year, the grid draws a `CalendarMonth` for each of `months`: its name, then a grid of its weeks, whose days draw a number on the days of their own month only. A week takes its `week`, a day, its number, its head and its column their `day`, a view button its `view`, and an event its `event`, from the `weeks` of the calendar; `day.timed` are the events in its times. `renderEvent` (React) or the `event` slot (Vue) draws the content of each event; keep its name and time in it, in that order, as the name for screen readers has them. The question is `CalendarQuestion`, drawn while `question` is asked: without children, `CalendarQuestionTitle`, a `CalendarQuestionChoice` for each of its `choices` (give it its `scope`) and `CalendarQuestionCancel`. `useCalendar` gives the attributes for your own elements; then also render `getInstructionsProps` with the `instructions` in it, `getStatusProps` with the `announcement`, in a `resizable` event a `<span>` with `getEventResizeProps`, and while there is a `question`, the question with `getQuestionProps`.
 
 ## Accessibility
 
@@ -261,16 +362,16 @@ The parts are `CalendarRoot`, `CalendarHeader`, `CalendarTitle`, `CalendarPrevTr
 | Enter, Space | On a day: goes to its events, those of whole days first, then those in its times; in a year, opens the day. On an event: tells `onEventClick`; while it is moved, puts it down. On "+2 more": shows the week. |
 | Shift + arrows | With `onEventChange`, on an event: picks it up and moves it, in the times by `snap` minutes up and down and a day to the sides; on the days, by a day, and in a month by a week up and down. |
 | Shift + Page Up, Page Down | With `onEventChange`, on an event: makes it end earlier or later, by `snap` minutes in the times, by a day for an event of whole days. |
-| Escape | From an event, back to its day; while it is moved, calls the move off. |
+| Escape | From an event, back to its day; while it is moved, or asked which times change, calls the move off. |
 | Tab | Leaves the grid; it is one stop, and Tab back comes to the same day. |
 
-The grid is a `grid` named by the month, with a column header for each day of the week, and hidden instructions with `aria-describedby`. The number of a day is the button the keys move to, named by the whole date and how many events it has, "Tuesday, January 5, 2027, 4 events"; today has `aria-current="date"`. An event is a button named by its name and its time or days, "Planning, 09:00 AM to 10:00 AM"; a bar is named once by all its days. An event that repeats says so after its time, "Standup, 10:00 to 10:15, repeats". Each name has the words the button shows, in their order, so one who speaks to the page finds it by them. "+2 more" says which day it is for and has `aria-expanded`. The month's title is a live region, so a screen reader says the new month. In a week or a day, the head of each day is a column header with its number as the button the keys move to; the row of whole days is named "all day"; each day's times are a cell, and the words at the side of the rows (the zone, the hours) are only seen. In a year, the grid is a group named by the year, and each month a `grid` named by its month: the arrow keys go on from one month into the next, and the days of the months around are empty cells. The buttons of the views are a group, with the one shown pressed. With `onEventChange`, the instructions also say how the keys move an event; each step is said in a status region, "Planning, Tuesday, January 5, 2027, 09:15 to 10:15", and so is where it was put down, that it stays where it was, or that the app did not take the move. The new event a drag makes is only seen: it is not an event until the app adds it. The words are in the texts of the provider, in English, Uzbek and Russian.
+The grid is a `grid` named by the month, with a column header for each day of the week, and hidden instructions with `aria-describedby`. The number of a day is the button the keys move to, named by the whole date and how many events it has, "Tuesday, January 5, 2027, 4 events"; today has `aria-current="date"`. An event is a button named by its name and its time or days, "Planning, 09:00 AM to 10:00 AM"; a bar is named once by all its days. An event that repeats says so after its time, "Standup, 10:00 to 10:15, repeats". Each name has the words the button shows, in their order, so one who speaks to the page finds it by them. "+2 more" says which day it is for and has `aria-expanded`. The month's title is a live region, so a screen reader says the new month. In a week or a day, the head of each day is a column header with its number as the button the keys move to; the row of whole days is named "all day"; each day's times are a cell, and the words at the side of the rows (the zone, the hours) are only seen. In a year, the grid is a group named by the year, and each month a `grid` named by its month: the arrow keys go on from one month into the next, and the days of the months around are empty cells. The buttons of the views are a group, with the one shown pressed. With `onEventChange`, the instructions also say how the keys move an event; each step is said in a status region, "Planning, Tuesday, January 5, 2027, 09:15 to 10:15", and so is where it was put down, that it stays where it was, or that the app did not take the move. The new event a drag makes is only seen: it is not an event until the app adds it. The question of which times change is a `dialog` named by its title, "Standup repeats: which times to change?", with the focus on its first answer; meanwhile the header and the grid are `inert`, the time waits with `aria-busy`, and the Space or a held Enter that put the time down does not answer it. Once answered, the focus goes to the day the time went to; called off, back to the time. The words are in the texts of the provider, in English, Uzbek and Russian.
 
 ## Styling
 
 | Part | Element | States |
 |---|---|---|
-| `calendar-root` | `<div>` | `data-view` |
+| `calendar-root` | `<div>` | `data-view`, `data-question` while it asks |
 | `calendar-header` | `<div>` | |
 | `calendar-title` | `<div>` | `aria-live="polite"` |
 | `calendar-prev-trigger` | `<button>` | |
@@ -301,10 +402,14 @@ The grid is a `grid` named by the month, with a column header for each day of th
 | `calendar-month` | `<div>` | In a year; `data-month`, as `2027-01` |
 | `calendar-month-title` | `<div>` | In a year |
 | `calendar-month-grid` | `<div>` | In a year; `role="grid"`, named by its title |
+| `calendar-question` | `<div>` | `role="dialog"`, named by its title |
+| `calendar-question-title` | `<div>` | |
+| `calendar-question-choice` | `<button>` | `data-scope` (`this`, `following` or `all`) |
+| `calendar-question-cancel` | `<button>` | |
 | `calendar-instructions` | `<div>` | `hidden` |
 | `calendar-status` | `<div>` | `role="status"`, visually hidden |
 
-The weeks are rows of seven days. An event stands in its day by its row, `--shapeon-calendar-slot`, and a bar reaches across `--shapeon-calendar-span` days; a day makes room for `--shapeon-calendar-slots` rows. The kit sets their sizes with `--shapeon-calendar-event-height` (1.375rem), `--shapeon-calendar-event-gap` (2px) and `--shapeon-calendar-number-height` (1.75rem). Days of the months around are muted, and the number of today is on the accent. A bar is tinted with its colour, with a stripe of it at its start; an event of one day has a dot of its colour, and its time stays at its end while a long name is cut. In a week, an hour is `--shapeon-calendar-hour-height` (3rem) tall, the side is `--shapeon-calendar-axis-width` (4.25rem) wide, and the head of the days `--shapeon-calendar-head-height` (3.75rem); an event is at least half an hour tall, and the line of now is in the danger colour. An event that can move has a hand that takes it; while it is dragged it is lifted, while its change waits it is faded, and the new event of a drag is a dashed outline. In a year, the months are at least 14rem wide, a day is its number only, and a busy day's dot is drawn in the colour of its number (it keeps it in forced colours).
+The weeks are rows of seven days. An event stands in its day by its row, `--shapeon-calendar-slot`, and a bar reaches across `--shapeon-calendar-span` days; a day makes room for `--shapeon-calendar-slots` rows. The kit sets their sizes with `--shapeon-calendar-event-height` (1.375rem), `--shapeon-calendar-event-gap` (2px) and `--shapeon-calendar-number-height` (1.75rem). Days of the months around are muted, and the number of today is on the accent. A bar is tinted with its colour, with a stripe of it at its start; an event of one day has a dot of its colour, and its time stays at its end while a long name is cut. In a week, an hour is `--shapeon-calendar-hour-height` (3rem) tall, the side is `--shapeon-calendar-axis-width` (4.25rem) wide, and the head of the days `--shapeon-calendar-head-height` (3.75rem); an event is at least half an hour tall, and the line of now is in the danger colour. An event that can move has a hand that takes it; while it is dragged it is lifted, while its change waits it is faded, and the new event of a drag is a dashed outline. The question stands over the middle of the calendar, a card with its answers one under another. In a year, the months are at least 14rem wide, a day is its number only, and a busy day's dot is drawn in the colour of its number (it keeps it in forced colours).
 
 ## API
 
@@ -332,6 +437,7 @@ React:
 | `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
+| `repeatScope` | `"ask" \| CalendarRepeatScope \| ((question: CalendarRepeatQuestion<Event>) => CalendarRepeatScope \| null \| undefined \| PromiseLike<CalendarRepeatScope \| null \| undefined>)` | When a time of an event that repeats is moved, which times change. `'ask'`, the default: the calendar asks, with the answers there are. `'this'`, `'following'` or `'all'`: always those; a move they cannot take goes back. Or a function that asks in the app's own way: it gives the answer, `null` to call the move off, or a promise of one; until then the time stays where it went. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
 | `snap` | `number` | The minutes a drag or a key moves an event by in the times, and the minutes the times of a new event snap to: a whole number from 1 to 60. Default 15. |
 | `api` | `UseCalendarReturn<Event>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
@@ -357,6 +463,7 @@ Vue:
 | `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
+| `repeatScope` | `"ask" \| CalendarRepeatScope \| ((question: CalendarRepeatQuestion<Event>) => CalendarRepeatScope \| null \| undefined \| PromiseLike<CalendarRepeatScope \| null \| undefined>)` | When a time of an event that repeats is moved, which times change. `'ask'`, the default: the calendar asks, with the answers there are. `'this'`, `'following'` or `'all'`: always those; a move they cannot take goes back. Or a function that asks in the app's own way: it gives the answer, `null` to call the move off, or a promise of one; until then the time stays where it went. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
 | `snap` | `number` | The minutes a drag or a key moves an event by in the times, and the minutes the times of a new event snap to: a whole number from 1 to 60. Default 15. |
 | `api` | `UseCalendarReturn<Event> \| CalendarApi<Event, HTMLAttributes>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the start, or never. |
@@ -386,6 +493,7 @@ Holds the state. Renders a `<div>` with how the keys work for screen readers; wi
 | `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
+| `repeatScope` | `"ask" \| CalendarRepeatScope \| ((question: CalendarRepeatQuestion<Event>) => CalendarRepeatScope \| null \| undefined \| PromiseLike<CalendarRepeatScope \| null \| undefined>)` | When a time of an event that repeats is moved, which times change. `'ask'`, the default: the calendar asks, with the answers there are. `'this'`, `'following'` or `'all'`: always those; a move they cannot take goes back. Or a function that asks in the app's own way: it gives the answer, `null` to call the move off, or a promise of one; until then the time stays where it went. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
 | `snap` | `number` | The minutes a drag or a key moves an event by in the times, and the minutes the times of a new event snap to: a whole number from 1 to 60. Default 15. |
 | `api` | `UseCalendarReturn<Event>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
@@ -412,6 +520,7 @@ Holds the state. Renders a `<div>` with how the keys work for screen readers; wi
 | `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
+| `repeatScope` | `"ask" \| CalendarRepeatScope \| ((question: CalendarRepeatQuestion<Event>) => CalendarRepeatScope \| null \| undefined \| PromiseLike<CalendarRepeatScope \| null \| undefined>)` | When a time of an event that repeats is moved, which times change. `'ask'`, the default: the calendar asks, with the answers there are. `'this'`, `'following'` or `'all'`: always those; a move they cannot take goes back. Or a function that asks in the app's own way: it gives the answer, `null` to call the move off, or a promise of one; until then the time stays where it went. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
 | `snap` | `number` | The minutes a drag or a key moves an event by in the times, and the minutes the times of a new event snap to: a whole number from 1 to 60. Default 15. |
 | `api` | `UseCalendarReturn<Event> \| CalendarApi<Event, HTMLAttributes>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the start, or never. |
@@ -492,6 +601,63 @@ Not in Vue.
 React:
 
 The buttons of the views: a group. Without children, a `CalendarViewTrigger` for each of `views`.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### CalendarQuestion
+
+React:
+
+The question of which times to change, when a time of an event that repeats is moved: a dialog, drawn while it is asked. Without children, `CalendarQuestionTitle`, a `CalendarQuestionChoice` for each answer there is, and `CalendarQuestionCancel`.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### CalendarQuestionTitle
+
+React:
+
+The title of the question, which names it. Without children, the words of the texts.
+
+| Prop | Type | Description |
+|---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### CalendarQuestionChoice
+
+React:
+
+An answer of the question: which times change. Give it its `scope`; without children, the words of the texts: `This event`.
+
+| Prop | Type | Description |
+|---|---|---|
+| `scope` (required) | `CalendarRepeatScope` | The times it changes, one of the question's `choices`. |
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### CalendarQuestionCancel
+
+React:
+
+The button that calls the move off. Without children, the word of the texts: `Cancel`.
 
 | Prop | Type | Description |
 |---|---|---|
@@ -714,6 +880,7 @@ The calendar without components. Spread the attributes on your own elements.
 | `offset` (required) | `string` | In a week or a day: the offset of the time zone on the first day, as `UTC+5`; else empty. |
 | `instructions` (required) | `string` | How the keys work in the calendar, for screen readers. |
 | `announcement` (required) | `string` | What the calendar last said of a drag, for the status part. |
+| `question` (required) | `CalendarQuestionView \| null` | While it asks which times of a moved event that repeats to change: its title, its answers, and the words of the button that calls the move off; else `null`. |
 | `setDate` (required) | `(date: IsoDate) => void` | Shows the month, the week, the day or the year of a day. |
 | `setView` (required) | `(view: CalendarViewName) => void` | Shows a month, a week, a day or a year: of the day the keys are on. |
 | `goToPrev` (required) | `() => void` | Shows the month, the week, the day or the year before. |
@@ -755,6 +922,10 @@ The calendar without components. Spread the attributes on your own elements.
 | `moreText` (required) | `(day: CalendarDayView<Event>) => string` | The text of a day's "+2 more": `+2 more`, or `Show less` once its week is opened. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your instructions element. |
 | `getStatusProps` (required) | `() => HTMLAttributes<HTMLElement>` | Says what a drag does, for screen readers: hidden. |
+| `getQuestionProps` (required) | `() => HTMLAttributes<HTMLElement>` | The question of which times to change: a dialog named by its title, with its buttons. |
+| `getQuestionTitleProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your question-title element. |
+| `getQuestionChoiceProps` (required) | `(props: ChoicePartProps) => HTMLAttributes<HTMLElement>` | Attributes for your question-choice element. |
+| `getQuestionCancelProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your question-cancel element. |
 
 Vue:
 
@@ -775,6 +946,7 @@ The calendar without components: bind the attributes to your own elements with `
 | `offset` (required) | `string` | In a week or a day: the offset of the time zone on the first day, as `UTC+5`; else empty. |
 | `instructions` (required) | `string` | How the keys work in the calendar, for screen readers. |
 | `announcement` (required) | `string` | What the calendar last said of a drag, for the status part. |
+| `question` (required) | `CalendarQuestionView \| null` | While it asks which times of a moved event that repeats to change: its title, its answers, and the words of the button that calls the move off; else `null`. |
 | `setDate` (required) | `(date: IsoDate) => void` | Shows the month, the week, the day or the year of a day. |
 | `setView` (required) | `(view: CalendarViewName) => void` | Shows a month, a week, a day or a year: of the day the keys are on. |
 | `goToPrev` (required) | `() => void` | Shows the month, the week, the day or the year before. |
@@ -816,3 +988,7 @@ The calendar without components: bind the attributes to your own elements with `
 | `moreText` (required) | `(day: CalendarDayView<Event>) => string` | The text of a day's "+2 more": `+2 more`, or `Show less` once its week is opened. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes` | Attributes for your instructions element. |
 | `getStatusProps` (required) | `() => HTMLAttributes` | Says what a drag does, for screen readers: hidden. |
+| `getQuestionProps` (required) | `() => HTMLAttributes` | The question of which times to change: a dialog named by its title, with its buttons. |
+| `getQuestionTitleProps` (required) | `() => HTMLAttributes` | Attributes for your question-title element. |
+| `getQuestionChoiceProps` (required) | `(props: ChoicePartProps) => HTMLAttributes` | Attributes for your question-choice element. |
+| `getQuestionCancelProps` (required) | `() => HTMLAttributes` | Attributes for your question-cancel element. |
