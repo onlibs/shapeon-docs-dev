@@ -1,6 +1,6 @@
 # Calendar
 
-The events of a month, a week or a day, on a time engine of our own (no date library). In a month, an event of several days is one bar across them and a day with more events than fit shows "+2 more"; a week and a day have the times of their days, with the events that overlap side by side. An event has its own time zone.
+The events of a month, a week, a day or a year, on a time engine of our own (no date library). In a month, an event of several days is one bar across them and a day with more events than fit shows "+2 more"; a week and a day have the times of their days, with the events that overlap side by side; a year shows which days are busy. An event has its own time zone.
 
 React:
 
@@ -76,11 +76,11 @@ An event of one day is a line with a dot of its colour, its name and its time. A
 
 ### The month shown
 
-`date` (React, with `onDateChange`) or `v-model:date` (Vue) is the day the calendar is on, as `2027-01-05`: its month is shown. `defaultDate` is the day at first; without either, today. The buttons of the header go to the month before, the month after and today (in a week or a day, the week or the day), as do `goToPrev`, `goToNext` and `goToToday`; the arrow keys go on past the days shown into the next month.
+`date` (React, with `onDateChange`) or `v-model:date` (Vue) is the day the calendar is on, as `2027-01-05`: its month is shown. `defaultDate` is the day at first; without either, today. The buttons of the header go to the month before, the month after and today (in a week, a day or a year, the week, the day or the year), as do `goToPrev`, `goToNext` and `goToToday`; the arrow keys go on past the days shown into the next month.
 
 ### A week and a day
 
-`view` (React, with `onViewChange`) or `v-model:view` (Vue) is what the calendar shows: `month`, `week` or `day`; `defaultView` is the view at first. The header has a button for each of `views`, in their order, all three by default; the first is the view at first, and with one there are no buttons. A `view` that `views` does not offer is shown all the same, with no button pressed. A view opens on the day the keys are on.
+`view` (React, with `onViewChange`) or `v-model:view` (Vue) is what the calendar shows: `month`, `week`, `day` or `year`; `defaultView` is the view at first. The header has a button for each of `views`, in their order, all four by default; the first is the view at first, and with one there are no buttons. A `view` that `views` does not offer is shown all the same, with no button pressed. A view opens on the day the keys are on.
 
 ```tsx
 <Calendar events={events} defaultView="week" views={['week', 'day']} />
@@ -95,6 +95,14 @@ workingHours: { start: '09:00', end: '18:00', days: [1, 2, 3, 4, 5] }
 ```
 
 `days` are the days of the week with work, 0 for Sunday, Monday to Friday by default; a day without work is shaded all day. In the kit, the grid of a week is 40rem tall (`--shapeon-calendar-height`) and scrolls its times under the heads of the days.
+
+### A year
+
+A year has its twelve months side by side, as many in a row as fit, each with six weeks so the months stand even. It draws no events: a day with events has a dot under its number, and its name says how many, "Tuesday, January 5, 2027, 4 events". A click on a day, or Enter, opens it in the day view, or in the week or the month when `views` has no day; with no other view, it opens nowhere. Page Up and Page Down go by a month, and with Shift by a year; the buttons of the header go by a year.
+
+```tsx
+<Calendar events={events} defaultView="year" views={['year', 'day']} />
+```
 
 ### Moving events
 
@@ -209,7 +217,7 @@ The calendar is drawn on the server, with its days and events. The browser's tim
 
 ### Your own markup
 
-The parts are `CalendarRoot`, `CalendarHeader`, `CalendarTitle`, `CalendarPrevTrigger`, `CalendarNextTrigger`, `CalendarTodayTrigger`, `CalendarViews`, `CalendarViewTrigger`, `CalendarGrid`, `CalendarWeekday`, `CalendarWeek`, `CalendarDay`, `CalendarDayNumber`, `CalendarEvent`, `CalendarMore`, and for a week and a day `CalendarDayHeader`, `CalendarTimes`, `CalendarColumn` and `CalendarNow`. Without children, the root draws the header and the grid, the grid its weeks, a week its days, and a day its number, its events and its "+2 more". In a week or a day, the grid draws the head of each day (its name and number), the row of whole days as a week, then the times, with a column for each day, its events at their times and the line of now. A week takes its `week`, a day, its number, its head and its column their `day`, a view button its `view`, and an event its `event`, from the `weeks` of the calendar; `day.timed` are the events in its times. `renderEvent` (React) or the `event` slot (Vue) draws the content of each event; keep its name and time in it, in that order, as the name for screen readers has them. `useCalendar` gives the attributes for your own elements; then also render `getInstructionsProps` with the `instructions` in it, `getStatusProps` with the `announcement`, and in a `resizable` event a `<span>` with `getEventResizeProps`.
+The parts are `CalendarRoot`, `CalendarHeader`, `CalendarTitle`, `CalendarPrevTrigger`, `CalendarNextTrigger`, `CalendarTodayTrigger`, `CalendarViews`, `CalendarViewTrigger`, `CalendarGrid`, `CalendarWeekday`, `CalendarWeek`, `CalendarDay`, `CalendarDayNumber`, `CalendarEvent`, `CalendarMore`, for a week and a day `CalendarDayHeader`, `CalendarTimes`, `CalendarColumn` and `CalendarNow`, and for a year `CalendarMonth`. Without children, the root draws the header and the grid, the grid its weeks, a week its days, and a day its number, its events and its "+2 more". In a week or a day, the grid draws the head of each day (its name and number), the row of whole days as a week, then the times, with a column for each day, its events at their times and the line of now. In a year, the grid draws a `CalendarMonth` for each of `months`: its name, then a grid of its weeks, whose days draw a number on the days of their own month only. A week takes its `week`, a day, its number, its head and its column their `day`, a view button its `view`, and an event its `event`, from the `weeks` of the calendar; `day.timed` are the events in its times. `renderEvent` (React) or the `event` slot (Vue) draws the content of each event; keep its name and time in it, in that order, as the name for screen readers has them. `useCalendar` gives the attributes for your own elements; then also render `getInstructionsProps` with the `instructions` in it, `getStatusProps` with the `announcement`, and in a `resizable` event a `<span>` with `getEventResizeProps`.
 
 ## Accessibility
 
@@ -218,14 +226,14 @@ The parts are `CalendarRoot`, `CalendarHeader`, `CalendarTitle`, `CalendarPrevTr
 | ←, → | The day before or after; right to left with `dir="rtl"`. |
 | ↑, ↓ | The same day of the week before or after. On an event: the one above or below. |
 | Home, End | The first or last day of the week. On an event: the first or last of the day. |
-| Page Up, Page Down | The month, the week or the day before or after, as the view; with Shift, the year. |
-| Enter, Space | On a day: goes to its events, those of whole days first, then those in its times. On an event: tells `onEventClick`; while it is moved, puts it down. On "+2 more": shows the week. |
+| Page Up, Page Down | The month, the week or the day before or after, as the view, and in a year the month; with Shift, the year. |
+| Enter, Space | On a day: goes to its events, those of whole days first, then those in its times; in a year, opens the day. On an event: tells `onEventClick`; while it is moved, puts it down. On "+2 more": shows the week. |
 | Shift + arrows | With `onEventChange`, on an event: picks it up and moves it, in the times by `snap` minutes up and down and a day to the sides; on the days, by a day, and in a month by a week up and down. |
 | Shift + Page Up, Page Down | With `onEventChange`, on an event: makes it end earlier or later, by `snap` minutes in the times, by a day for an event of whole days. |
 | Escape | From an event, back to its day; while it is moved, calls the move off. |
 | Tab | Leaves the grid; it is one stop, and Tab back comes to the same day. |
 
-The grid is a `grid` named by the month, with a column header for each day of the week, and hidden instructions with `aria-describedby`. The number of a day is the button the keys move to, named by the whole date and how many events it has, "Tuesday, January 5, 2027, 4 events"; today has `aria-current="date"`. An event is a button named by its name and its time or days, "Planning, 09:00 AM to 10:00 AM"; a bar is named once by all its days. Each name has the words the button shows, in their order, so one who speaks to the page finds it by them. "+2 more" says which day it is for and has `aria-expanded`. The month's title is a live region, so a screen reader says the new month. In a week or a day, the head of each day is a column header with its number as the button the keys move to; the row of whole days is named "all day"; each day's times are a cell, and the words at the side of the rows (the zone, the hours) are only seen. The buttons of the views are a group, with the one shown pressed. With `onEventChange`, the instructions also say how the keys move an event; each step is said in a status region, "Planning, Tuesday, January 5, 2027, 09:15 to 10:15", and so is where it was put down, that it stays where it was, or that the app did not take the move. The new event a drag makes is only seen: it is not an event until the app adds it. The words are in the texts of the provider, in English, Uzbek and Russian.
+The grid is a `grid` named by the month, with a column header for each day of the week, and hidden instructions with `aria-describedby`. The number of a day is the button the keys move to, named by the whole date and how many events it has, "Tuesday, January 5, 2027, 4 events"; today has `aria-current="date"`. An event is a button named by its name and its time or days, "Planning, 09:00 AM to 10:00 AM"; a bar is named once by all its days. Each name has the words the button shows, in their order, so one who speaks to the page finds it by them. "+2 more" says which day it is for and has `aria-expanded`. The month's title is a live region, so a screen reader says the new month. In a week or a day, the head of each day is a column header with its number as the button the keys move to; the row of whole days is named "all day"; each day's times are a cell, and the words at the side of the rows (the zone, the hours) are only seen. In a year, the grid is a group named by the year, and each month a `grid` named by its month: the arrow keys go on from one month into the next, and the days of the months around are empty cells. The buttons of the views are a group, with the one shown pressed. With `onEventChange`, the instructions also say how the keys move an event; each step is said in a status region, "Planning, Tuesday, January 5, 2027, 09:15 to 10:15", and so is where it was put down, that it stays where it was, or that the app did not take the move. The new event a drag makes is only seen: it is not an event until the app adds it. The words are in the texts of the provider, in English, Uzbek and Russian.
 
 ## Styling
 
@@ -239,7 +247,7 @@ The grid is a `grid` named by the month, with a column header for each day of th
 | `calendar-today-trigger` | `<button>` | |
 | `calendar-views` | `<div>` | `role="group"` |
 | `calendar-view-trigger` | `<button>` | `aria-pressed`, `data-view` |
-| `calendar-grid` | `<div>` | `role="grid"` |
+| `calendar-grid` | `<div>` | `role="grid"`; in a year, `role="group"` |
 | `calendar-head` | `<div>` | `role="row"` |
 | `calendar-weekday` | `<div>` | `data-weekday` (0 for Sunday) |
 | `calendar-corner` | `<div>` | In a week or a day; `aria-hidden` |
@@ -247,7 +255,7 @@ The grid is a `grid` named by the month, with a column header for each day of th
 | `calendar-day-name` | `<span>` | `aria-hidden` |
 | `calendar-all-day-label` | `<div>` | `aria-hidden` |
 | `calendar-week` | `<div>` | `data-expanded`; `--shapeon-calendar-slots`, the rows of events it holds |
-| `calendar-day` | `<div>` | `data-date`, `data-weekday`, `data-outside`, `data-today`, `data-focused` |
+| `calendar-day` | `<div>` | `data-date`, `data-weekday`, `data-outside`, `data-today`, `data-focused`; in a year, `data-count` on a day with events |
 | `calendar-day-number` | `<button>` | `data-date`, `data-day`, `aria-current="date"` for today |
 | `calendar-event` | `<button>` | `data-area` (`days` or `times`), `data-all-day`, `data-timed`, `data-starts-before`, `data-ends-after`, `data-colored`, `data-disabled`, `data-movable`, `data-dragging`, `data-pending` (`aria-busy`), `data-draft` for the new event of a drag (`aria-hidden`); on the days `--shapeon-calendar-slot`, its row, and `--shapeon-calendar-span`, its days; in the times `--shapeon-calendar-from` and `--shapeon-calendar-to`, in minutes of the day, `--shapeon-calendar-lane` and `--shapeon-calendar-lanes`; and `--shapeon-calendar-event-color` |
 | `calendar-event-title` | `<span>` | |
@@ -259,10 +267,13 @@ The grid is a `grid` named by the month, with a column header for each day of th
 | `calendar-hour` | `<div>` | `data-hour`; `--shapeon-calendar-hour` |
 | `calendar-column` | `<div>` | `role="gridcell"`, `data-date`, `data-today`, `data-working`; `--shapeon-calendar-work-from` and `--shapeon-calendar-work-to`, in minutes |
 | `calendar-now` | `<div>` | `aria-hidden`; `--shapeon-calendar-now`, in minutes |
+| `calendar-month` | `<div>` | In a year; `data-month`, as `2027-01` |
+| `calendar-month-title` | `<div>` | In a year |
+| `calendar-month-grid` | `<div>` | In a year; `role="grid"`, named by its title |
 | `calendar-instructions` | `<div>` | `hidden` |
 | `calendar-status` | `<div>` | `role="status"`, visually hidden |
 
-The weeks are rows of seven days. An event stands in its day by its row, `--shapeon-calendar-slot`, and a bar reaches across `--shapeon-calendar-span` days; a day makes room for `--shapeon-calendar-slots` rows. The kit sets their sizes with `--shapeon-calendar-event-height` (1.375rem), `--shapeon-calendar-event-gap` (2px) and `--shapeon-calendar-number-height` (1.75rem). Days of the months around are muted, and the number of today is on the accent. A bar is tinted with its colour, with a stripe of it at its start; an event of one day has a dot of its colour, and its time stays at its end while a long name is cut. In a week, an hour is `--shapeon-calendar-hour-height` (3rem) tall, the side is `--shapeon-calendar-axis-width` (4.25rem) wide, and the head of the days `--shapeon-calendar-head-height` (3.75rem); an event is at least half an hour tall, and the line of now is in the danger colour. An event that can move has a hand that takes it; while it is dragged it is lifted, while its change waits it is faded, and the new event of a drag is a dashed outline.
+The weeks are rows of seven days. An event stands in its day by its row, `--shapeon-calendar-slot`, and a bar reaches across `--shapeon-calendar-span` days; a day makes room for `--shapeon-calendar-slots` rows. The kit sets their sizes with `--shapeon-calendar-event-height` (1.375rem), `--shapeon-calendar-event-gap` (2px) and `--shapeon-calendar-number-height` (1.75rem). Days of the months around are muted, and the number of today is on the accent. A bar is tinted with its colour, with a stripe of it at its start; an event of one day has a dot of its colour, and its time stays at its end while a long name is cut. In a week, an hour is `--shapeon-calendar-hour-height` (3rem) tall, the side is `--shapeon-calendar-axis-width` (4.25rem) wide, and the head of the days `--shapeon-calendar-head-height` (3.75rem); an event is at least half an hour tall, and the line of now is in the danger colour. An event that can move has a hand that takes it; while it is dragged it is lifted, while its change waits it is faded, and the new event of a drag is a dashed outline. In a year, the months are at least 14rem wide, a day is its number only, and a busy day's dot is drawn in the colour of its number (it keeps it in forced colours).
 
 ## API
 
@@ -285,9 +296,9 @@ React:
 | `hourCycle` | `12 \| 24` | A 12-hour clock with AM and PM, or 24 hours. Default: the one of `locale`. |
 | `maxEvents` | `number` | How many events a day shows; past that, the last place says "+2 more". Default 3; `Infinity` shows them all. |
 | `onEventClick` | `(event: Event) => void` | Called when an event is clicked, or pressed with Enter or Space. |
-| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, or a day. Set it together with the change handler to control it. Default: the first of `views`. |
+| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, a day, or a year with how busy each of its days is. Set it together with the change handler to control it. Default: the first of `views`. |
 | `defaultView` | `CalendarViewName` | The view at first, when `view` is not set. |
-| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week and day; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
+| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
@@ -310,9 +321,9 @@ Vue:
 | `hourCycle` | `12 \| 24` | A 12-hour clock with AM and PM, or 24 hours. Default: the one of `locale`. |
 | `maxEvents` | `number` | How many events a day shows; past that, the last place says "+2 more". Default 3; `Infinity` shows them all. |
 | `onEventClick` | `(event: Event) => void` | Called when an event is clicked, or pressed with Enter or Space. |
-| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, or a day. Set it together with the change handler to control it. Default: the first of `views`. |
+| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, a day, or a year with how busy each of its days is. Set it together with the change handler to control it. Default: the first of `views`. |
 | `defaultView` | `CalendarViewName` | The view at first, when `view` is not set. |
-| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week and day; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
+| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
@@ -339,9 +350,9 @@ Holds the state. Renders a `<div>` with how the keys work for screen readers; wi
 | `hourCycle` | `12 \| 24` | A 12-hour clock with AM and PM, or 24 hours. Default: the one of `locale`. |
 | `maxEvents` | `number` | How many events a day shows; past that, the last place says "+2 more". Default 3; `Infinity` shows them all. |
 | `onEventClick` | `(event: Event) => void` | Called when an event is clicked, or pressed with Enter or Space. |
-| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, or a day. Set it together with the change handler to control it. Default: the first of `views`. |
+| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, a day, or a year with how busy each of its days is. Set it together with the change handler to control it. Default: the first of `views`. |
 | `defaultView` | `CalendarViewName` | The view at first, when `view` is not set. |
-| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week and day; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
+| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
@@ -365,9 +376,9 @@ Holds the state. Renders a `<div>` with how the keys work for screen readers; wi
 | `hourCycle` | `12 \| 24` | A 12-hour clock with AM and PM, or 24 hours. Default: the one of `locale`. |
 | `maxEvents` | `number` | How many events a day shows; past that, the last place says "+2 more". Default 3; `Infinity` shows them all. |
 | `onEventClick` | `(event: Event) => void` | Called when an event is clicked, or pressed with Enter or Space. |
-| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, or a day. Set it together with the change handler to control it. Default: the first of `views`. |
+| `view` | `CalendarViewName` | What the calendar shows: a month, a week with the times of its days, a day, or a year with how busy each of its days is. Set it together with the change handler to control it. Default: the first of `views`. |
 | `defaultView` | `CalendarViewName` | The view at first, when `view` is not set. |
-| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week and day; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
+| `views` | `readonly CalendarViewName[]` | The views the header offers, in their order. Default: month, week, day and year; with one, none. A `view` it does not offer is shown all the same, with no button pressed. |
 | `workingHours` | `CalendarWorkingHours` | The hours of work: in a week and a day, the times around them are shaded, and the times open at their start (else at 08:00). |
 | `onEventChange` | `(change: CalendarEventChange<Event>) => unknown` | Called when an event is moved, or made to end earlier or later, by a drag or the keys: give the event its new `start` and `end`. With it, the events can be moved. A promise it gives back keeps the event at its new place until it settles: if it fails, the event is back where it was, and the calendar says so. Until then, the event is not moved again. |
 | `onEventCreate` | `(range: CalendarRange) => void` | Called when a drag over the empty times of a day, or across days, makes the times of a new event. With it, such a drag makes them. |
@@ -478,10 +489,25 @@ Not in Vue.
 
 React:
 
-The grid. Without children: in a month, the days of the week, then each week; in a week or a day, the head of each day, the row of whole days, then the times.
+The grid. Without children: in a month, the days of the week, then each week; in a week or a day, the head of each day, the row of whole days, then the times; in a year, each month.
 
 | Prop | Type | Description |
 |---|---|---|
+| `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
+
+Vue:
+
+Not in Vue.
+
+### CalendarMonth
+
+React:
+
+A month of a year. Give it its `month`; without children, its name, then the grid of its days with the days of the week at its head.
+
+| Prop | Type | Description |
+|---|---|---|
+| `month` (required) | `CalendarMonthView<CalendarEventData<ItemValue>>` | The month, one of `months`. |
 | `as` (required) | `Tag \| (undefined & Tag)` | Render another element or component instead, e.g. `as={Link}` or `as={Button}`. It must pass its props and ref on to a DOM element. |
 
 Vue:
@@ -649,17 +675,18 @@ The calendar without components. Spread the attributes on your own elements.
 | `views` (required) | `CalendarViewName[]` | The views the header offers. |
 | `today` (required) | `string` | Today, in the calendar's time zone. |
 | `timeZone` (required) | `string` | The time zone the events are shown in. |
-| `title` (required) | `string` | What is shown: the month, `January 2027`; the months of a week; or the day. |
+| `title` (required) | `string` | What is shown: the month, `January 2027`; the months of a week; the day; or the year. |
 | `weekdays` (required) | `CalendarWeekdayView[]` | The days of the week, in the order of the head of the month. |
 | `weeks` (required) | `CalendarWeekView<Event>[]` | The weeks of the month shown, each with its days and their events; in a week or a day, one, with its days and the row of their whole-day events. |
+| `months` (required) | `CalendarMonthView<Event>[]` | In a year: its twelve months; else none. |
 | `hours` (required) | `CalendarHourView[]` | In a week or a day: the hours at the side of the times; else none. |
 | `offset` (required) | `string` | In a week or a day: the offset of the time zone on the first day, as `UTC+5`; else empty. |
 | `instructions` (required) | `string` | How the keys work in the calendar, for screen readers. |
 | `announcement` (required) | `string` | What the calendar last said of a drag, for the status part. |
-| `setDate` (required) | `(date: IsoDate) => void` | Shows the month, the week or the day of a day. |
-| `setView` (required) | `(view: CalendarViewName) => void` | Shows a month, a week or a day: of the day the keys are on. |
-| `goToPrev` (required) | `() => void` | Shows the month, the week or the day before. |
-| `goToNext` (required) | `() => void` | Shows the month, the week or the day after. |
+| `setDate` (required) | `(date: IsoDate) => void` | Shows the month, the week, the day or the year of a day. |
+| `setView` (required) | `(view: CalendarViewName) => void` | Shows a month, a week, a day or a year: of the day the keys are on. |
+| `goToPrev` (required) | `() => void` | Shows the month, the week, the day or the year before. |
+| `goToNext` (required) | `() => void` | Shows the month, the week, the day or the year after. |
 | `goToToday` (required) | `() => void` | Shows today. |
 | `focus` (required) | `() => void` | Puts the focus on the day the keys move from. |
 | `settle` (required) | `() => void` | Called by the adapter once the calendar is drawn: moves the focus where the keys took it. |
@@ -691,6 +718,9 @@ The calendar without components. Spread the attributes on your own elements.
 | `getEventTitleProps` (required) | `(props: EventPartProps<Event>) => HTMLAttributes<HTMLElement>` | Attributes for your event-title element. |
 | `getEventResizeProps` (required) | `(props: EventPartProps<Event>) => HTMLAttributes<HTMLElement>` | The edge that a drag makes an event end earlier or later by: in a `resizable` event. |
 | `getMoreProps` (required) | `(props: DayPartProps<Event>) => HTMLAttributes<HTMLElement>` | Attributes for your more element. |
+| `getMonthProps` (required) | `(props: MonthPartProps<Event>) => HTMLAttributes<HTMLElement>` | In a year: a month, its name, and the grid of its days, which its name names. |
+| `getMonthTitleProps` (required) | `(props: MonthPartProps<Event>) => HTMLAttributes<HTMLElement>` | Attributes for your month-title element. |
+| `getMonthGridProps` (required) | `(props: MonthPartProps<Event>) => HTMLAttributes<HTMLElement>` | Attributes for your month-grid element. |
 | `moreText` (required) | `(day: CalendarDayView<Event>) => string` | The text of a day's "+2 more": `+2 more`, or `Show less` once its week is opened. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes<HTMLElement>` | Attributes for your instructions element. |
 | `getStatusProps` (required) | `() => HTMLAttributes<HTMLElement>` | Says what a drag does, for screen readers: hidden. |
@@ -706,17 +736,18 @@ The calendar without components: bind the attributes to your own elements with `
 | `views` (required) | `CalendarViewName[]` | The views the header offers. |
 | `today` (required) | `string` | Today, in the calendar's time zone. |
 | `timeZone` (required) | `string` | The time zone the events are shown in. |
-| `title` (required) | `string` | What is shown: the month, `January 2027`; the months of a week; or the day. |
+| `title` (required) | `string` | What is shown: the month, `January 2027`; the months of a week; the day; or the year. |
 | `weekdays` (required) | `CalendarWeekdayView[]` | The days of the week, in the order of the head of the month. |
 | `weeks` (required) | `CalendarWeekView<Event>[]` | The weeks of the month shown, each with its days and their events; in a week or a day, one, with its days and the row of their whole-day events. |
+| `months` (required) | `CalendarMonthView<Event>[]` | In a year: its twelve months; else none. |
 | `hours` (required) | `CalendarHourView[]` | In a week or a day: the hours at the side of the times; else none. |
 | `offset` (required) | `string` | In a week or a day: the offset of the time zone on the first day, as `UTC+5`; else empty. |
 | `instructions` (required) | `string` | How the keys work in the calendar, for screen readers. |
 | `announcement` (required) | `string` | What the calendar last said of a drag, for the status part. |
-| `setDate` (required) | `(date: IsoDate) => void` | Shows the month, the week or the day of a day. |
-| `setView` (required) | `(view: CalendarViewName) => void` | Shows a month, a week or a day: of the day the keys are on. |
-| `goToPrev` (required) | `() => void` | Shows the month, the week or the day before. |
-| `goToNext` (required) | `() => void` | Shows the month, the week or the day after. |
+| `setDate` (required) | `(date: IsoDate) => void` | Shows the month, the week, the day or the year of a day. |
+| `setView` (required) | `(view: CalendarViewName) => void` | Shows a month, a week, a day or a year: of the day the keys are on. |
+| `goToPrev` (required) | `() => void` | Shows the month, the week, the day or the year before. |
+| `goToNext` (required) | `() => void` | Shows the month, the week, the day or the year after. |
 | `goToToday` (required) | `() => void` | Shows today. |
 | `focus` (required) | `() => void` | Puts the focus on the day the keys move from. |
 | `settle` (required) | `() => void` | Called by the adapter once the calendar is drawn: moves the focus where the keys took it. |
@@ -748,6 +779,9 @@ The calendar without components: bind the attributes to your own elements with `
 | `getEventTitleProps` (required) | `(props: CalendarEventProps<Event>) => HTMLAttributes` | Attributes for your event-title element. |
 | `getEventResizeProps` (required) | `(props: CalendarEventProps<Event>) => HTMLAttributes` | The edge that a drag makes an event end earlier or later by: in a `resizable` event. |
 | `getMoreProps` (required) | `(props: CalendarDayProps<Event>) => HTMLAttributes` | Attributes for your more element. |
+| `getMonthProps` (required) | `(props: CalendarMonthProps<Event>) => HTMLAttributes` | In a year: a month, its name, and the grid of its days, which its name names. |
+| `getMonthTitleProps` (required) | `(props: CalendarMonthProps<Event>) => HTMLAttributes` | Attributes for your month-title element. |
+| `getMonthGridProps` (required) | `(props: CalendarMonthProps<Event>) => HTMLAttributes` | Attributes for your month-grid element. |
 | `moreText` (required) | `(day: CalendarDayView<Event>) => string` | The text of a day's "+2 more": `+2 more`, or `Show less` once its week is opened. |
 | `getInstructionsProps` (required) | `() => HTMLAttributes` | Attributes for your instructions element. |
 | `getStatusProps` (required) | `() => HTMLAttributes` | Says what a drag does, for screen readers: hidden. |
