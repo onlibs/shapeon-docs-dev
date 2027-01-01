@@ -1,1 +1,0 @@
-import{bM as r,c1 as s,b as m}from"./theme.egIXGo2G.js";import{w as n}from"./framework.C-kNoII1.js";const c=r("Textarea","textarea",{autoResize:m},(e,o)=>n(()=>e.autoResize,(a,x,i)=>{const t=a?s(o):void 0;t&&i(t)},{immediate:!0}));export{c as T};
