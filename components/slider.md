@@ -166,10 +166,10 @@ A whole slider in one element: one thumb for a number, two for a range `[from, t
 | `dir` | `"ltr" \| "rtl"` | Direction of the text and of the arrow keys. Default: that of the page. |
 | `id` | `string` | Id of the control, for a `<label for>` somewhere else. Inside a `Field` the field sets it. |
 | `name` | `string` | Sends the value with the form under this name. |
+| `locale` | `string` | The language the numbers are written in, for screen readers and `formatValue`. Default: that of the texts. |
 | `orientation` | `"horizontal" \| "vertical"` | Default `horizontal`. |
 | `invalid` | `boolean` | Marks the value as wrong, for screen readers and for your CSS (`data-invalid`). Inside a `Field`, an error sets it. |
 | `readonly` | `boolean` | The value is shown and sent, but the thumbs do not move. |
-| `locale` | `string` | The language the numbers are written in, for screen readers and `formatValue`. Default: that of the texts. |
 | `min` | `number` | Default 0. |
 | `max` | `number` | Default 100. |
 | `step` | `number` | How much one arrow key or one step of the pointer moves. Default 1. |
@@ -226,10 +226,10 @@ Vue:
 | `dir` | `"ltr" \| "rtl"` | Direction of the text and of the arrow keys. Default: that of the page. |
 | `id` | `string` | Id of the control, for a `<label for>` somewhere else. Inside a `Field` the field sets it. |
 | `name` | `string` | Sends the value with the form under this name. |
+| `locale` | `string` | The language the numbers are written in, for screen readers and `formatValue`. Default: that of the texts. |
 | `orientation` | `"horizontal" \| "vertical"` | Default `horizontal`. |
 | `invalid` | `boolean` | Marks the value as wrong, for screen readers and for your CSS (`data-invalid`). Inside a `Field`, an error sets it. |
 | `readonly` | `boolean` | The value is shown and sent, but the thumbs do not move. |
-| `locale` | `string` | The language the numbers are written in, for screen readers and `formatValue`. Default: that of the texts. |
 | `min` | `number` | Default 0. |
 | `max` | `number` | Default 100. |
 | `step` | `number` | How much one arrow key or one step of the pointer moves. Default 1. |

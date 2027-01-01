@@ -63,6 +63,7 @@ Import each component from its own entry point: `@shapeon/react/<entry>` or `@sh
 | [DataTable](https://shapeon.onlibs.dev/components/data-table) | `data-table` | Rows ordered, searched, filtered and on pages. |
 | [SortableList](https://shapeon.onlibs.dev/components/sortable-list) | `sortable-list` | A list put in order by hand: dragged, or moved with the keys. |
 | [Kanban](https://shapeon.onlibs.dev/components/kanban) | `kanban` | A board of columns with cards, moved by hand or with the keys. |
+| [Calendar](https://shapeon.onlibs.dev/components/calendar) | `calendar` | A month of events: bars across days, time zones, the keys. |
 
 ## Looks
 

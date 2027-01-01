@@ -619,6 +619,7 @@ A whole data table in one element: the search when `searchable`, the table, its 
 | `label` | `string` | The name of the table for screen readers, when no heading names it. |
 | `loading` | `boolean` | Rows are on their way: the table says it is busy, and its pages wait. |
 | `name` | `string` | Sends the keys of the selected rows with a form, one field each under this name. |
+| `locale` | `string` | The language of the order of text. Default: the provider's, else `en-US`. |
 | `virtual` | `boolean \| { rowHeight?: number \| undefined; overscan?: number \| undefined; }` | All rows that match in one box that scrolls, with only those in view drawn: for many thousands of rows, in place of pages. Rows have one height, measured from the first one drawn; `rowHeight` is the guess before that. Not with `server`, which gives pages. |
 | `rows` (required) | `readonly Row[]` | All rows, in the order they came. Give a new array when they change, or change them in place in Vue. |
 | `rowKey` | `string \| ((row: Row) => string \| number)` | What tells the rows apart: the key of a field, or a function. Default: `id`, else the place of the row in `rows`. The selection keeps these keys: give one that stays when rows change. |
@@ -628,7 +629,6 @@ A whole data table in one element: the search when `searchable`, the table, its 
 | `server` | `DataTableServer` | The rows come from a server, already ordered, found, filtered and paged for the query, and are shown as they came. `total`: how many rows match, for numbered pages. `nextCursor`: for a server that pages with a cursor, that of the next page, or `null` on the last. |
 | `query` | `Partial<DataTableQuery>` | The query, to control it: set it with the change handler. |
 | `defaultQuery` | `Partial<DataTableQuery>` | The query at first, when `query` is not set: a sort, a page size, filters. |
-| `locale` | `string` | The language of the order of text. Default: the provider's, else `en-US`. |
 | `searchLabel` | `string` | The name of the search field. Default: the provider's texts, else `Search`. |
 | `api` | `UseDataTableReturn<Row>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
 | `empty` | `ReactNode` | What the table shows when there are no rows, in place of the texts. |
@@ -674,6 +674,7 @@ Holds the state. Renders a `<div>` around the table and what goes with it; witho
 | `label` | `string` | The name of the table for screen readers, when no heading names it. |
 | `loading` | `boolean` | Rows are on their way: the table says it is busy, and its pages wait. |
 | `name` | `string` | Sends the keys of the selected rows with a form, one field each under this name. |
+| `locale` | `string` | The language of the order of text. Default: the provider's, else `en-US`. |
 | `virtual` | `boolean \| { rowHeight?: number \| undefined; overscan?: number \| undefined; }` | All rows that match in one box that scrolls, with only those in view drawn: for many thousands of rows, in place of pages. Rows have one height, measured from the first one drawn; `rowHeight` is the guess before that. Not with `server`, which gives pages. |
 | `rows` (required) | `readonly Row[]` | All rows, in the order they came. Give a new array when they change, or change them in place in Vue. |
 | `rowKey` | `string \| ((row: Row) => string \| number)` | What tells the rows apart: the key of a field, or a function. Default: `id`, else the place of the row in `rows`. The selection keeps these keys: give one that stays when rows change. |
@@ -683,7 +684,6 @@ Holds the state. Renders a `<div>` around the table and what goes with it; witho
 | `server` | `DataTableServer` | The rows come from a server, already ordered, found, filtered and paged for the query, and are shown as they came. `total`: how many rows match, for numbered pages. `nextCursor`: for a server that pages with a cursor, that of the next page, or `null` on the last. |
 | `query` | `Partial<DataTableQuery>` | The query, to control it: set it with the change handler. |
 | `defaultQuery` | `Partial<DataTableQuery>` | The query at first, when `query` is not set: a sort, a page size, filters. |
-| `locale` | `string` | The language of the order of text. Default: the provider's, else `en-US`. |
 | `searchLabel` | `string` | The name of the search field. Default: the provider's texts, else `Search`. |
 | `api` | `UseDataTableReturn<Row>` | The return of the component's hook (`useSelect`, `useDatePicker`…). The component then works on that state, and the app reads it and calls its actions anywhere on the page: give the options to the hook, not here. Give it from the first render on, or never. |
 | `empty` | `ReactNode` | What the table shows when there are no rows, in place of the texts. |
